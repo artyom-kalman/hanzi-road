@@ -71,6 +71,21 @@ export interface LeaderboardEntry {
   createdAt: string
 }
 
+export interface GlobalEntry {
+  playerId: string
+  name: string
+  totalScore: number
+  characters: number
+  stars: number
+  bossesDefeated: number
+  rank: number
+}
+
+export interface GlobalTop {
+  top: GlobalEntry[]
+  me: GlobalEntry | null // the current player's own row with their real rank, or null if they have no score yet
+}
+
 export interface Traveler {
   playerId: string
   name: string
@@ -92,6 +107,9 @@ export interface GameApi {
   getLeaderboard(bossId: string): Promise<LeaderboardEntry[]>
   subscribeLeaderboard(bossId: string, onChange: (entries: LeaderboardEntry[]) => void): () => void
   joinMap(onChange: (travelers: Traveler[]) => void): MapPresence
+  // Hall of Warriors: global top across the whole game, plus the caller's own rank.
+  getGlobalTop(): Promise<GlobalTop>
+  subscribeGlobalTop(onChange: (top: GlobalTop) => void): () => void
   // Pre-generated pronunciation clip, or null when none exists (fall back to speech synthesis).
   audioUrl(levelId: string, kind: 'char' | 'word'): string | null
 }

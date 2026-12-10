@@ -1,6 +1,6 @@
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import audioManifest from '../game/audio-manifest.json'
-import type { GameApi, LeaderboardEntry, MapPresence, Player, Progress, Traveler } from '../game/types'
+import type { GameApi, GlobalEntry, GlobalTop, LeaderboardEntry, MapPresence, Player, Progress, Traveler } from '../game/types'
 import { supabase } from './supabase'
 
 const KEY = 'hanzi-road'
@@ -246,6 +246,43 @@ function teardownMapSession(session: MapSession): void {
     }
   })
 }
+
+// Hall of Warriors helpers
+const GLOBAL_TOP_DEBOUNCE_MS = 500
+
+function toGlobalEntry(row: Record<string, unknown>): GlobalEntry {
+  return {
+    playerId: String(row.player_id),
+    name: String(row.name ?? ''),
+    totalScore: Number(row.total_score) || 0,
+    characters: Number(row.characters) || 0,
+    stars: Number(row.stars) || 0,
+    bossesDefeated: Number(row.bosses_defeated) || 0,
+    rank: Number(row.rank) || 0,
+  }
+}
+
+// Offline: only the current player, computed from local progress the same way the SQL does.
+function localGlobalTop(player: Player): GlobalTop {
+  const progress = read<Progress>('progress', emptyProgress)
+  const levels = Object.values(progress.levels ?? {})
+  const bosses = Object.values(progress.bosses ?? {})
+  const stars = levels.reduce((sum, l) => sum + (Number(l.stars) || 0), 0)
+  const totalScore = bosses.reduce((sum, b) => sum + (Number(b.bestScore) || 0), 0) + 50 * stars
+  if (totalScore <= 0) return { top: [], me: null }
+  const me: GlobalEntry = {
+    playerId: player.id,
+    name: player.name,
+    totalScore,
+    characters: levels.length,
+    stars,
+    bossesDefeated: bosses.length,
+    rank: 1,
+  }
+  return { top: [me], me }
+}
+
+let inFlightGlobalTop: Promise<GlobalTop> | null = null
 
 export const api: GameApi = {
   getPlayer(): Promise<Player> {
@@ -756,6 +793,89 @@ export const api: GameApi = {
       leave() {
         teardownMapSession(session)
       },
+    }
+  },
+
+  getGlobalTop(): Promise<GlobalTop> {
+    if (inFlightGlobalTop) return inFlightGlobalTop
+    const run = (async (): Promise<GlobalTop> => {
+      let player: Player
+      try {
+        player = await this.getPlayer()
+      } catch {
+        return { top: [], me: null }
+      }
+      if (!supabase || !remoteReady) return localGlobalTop(player)
+      try {
+        const [topRes, meRes] = await Promise.all([
+          supabase.rpc('global_top', { limit_count: 10 }),
+          supabase.rpc('global_me'),
+        ])
+        if (topRes.error) throw topRes.error
+        if (meRes.error) throw meRes.error
+        const top = ((topRes.data ?? []) as Record<string, unknown>[]).map(toGlobalEntry)
+        const meRow = ((meRes.data ?? []) as Record<string, unknown>[])[0]
+        return { top, me: meRow ? toGlobalEntry(meRow) : null }
+      } catch (err) {
+        warnOnce('getGlobalTop failed', err)
+        return localGlobalTop(player)
+      }
+    })().finally(() => {
+      inFlightGlobalTop = null
+    })
+    inFlightGlobalTop = run
+    return run
+  },
+
+  subscribeGlobalTop(onChange: (top: GlobalTop) => void): () => void {
+    if (!supabase) return () => {}
+
+    let active = true
+    let channel: RealtimeChannel | null = null
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null
+    let fetchSeq = 0
+
+    const scheduleRefresh = () => {
+      if (!active) return
+      if (debounceTimer !== null) clearTimeout(debounceTimer)
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null
+        if (!active) return
+        const seq = ++fetchSeq
+        void api
+          .getGlobalTop()
+          .then((next) => {
+            if (active && seq === fetchSeq) onChange(next)
+          })
+          .catch(() => {})
+      }, GLOBAL_TOP_DEBOUNCE_MS)
+    }
+
+    void this.getPlayer()
+      .then(() => {
+        if (!active || !supabase || !remoteReady) return
+        channel = supabase
+          .channel(`global-top:${++channelSeq}`)
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'boss_results' }, scheduleRefresh)
+          .subscribe((status, err) => {
+            if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+              warnOnce('global top realtime channel failed', err)
+            }
+          })
+      })
+      .catch(() => {})
+
+    return () => {
+      active = false
+      if (debounceTimer !== null) {
+        clearTimeout(debounceTimer)
+        debounceTimer = null
+      }
+      if (channel && supabase) {
+        const ch = channel
+        channel = null
+        void supabase.removeChannel(ch).catch(() => {})
+      }
     }
   },
 
