@@ -1,0 +1,248 @@
+.bf {
+  min-height: 100vh;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: 40px 56px 36px;
+  display: grid;
+  grid-template-columns: 190px 1fr;
+  grid-template-rows: auto 1fr auto;
+  column-gap: 40px;
+  row-gap: 28px;
+}
+.bf *,
+.bf *::before,
+.bf *::after {
+  box-sizing: border-box;
+}
+
+.bf-bg {
+  position: absolute;
+  right: -0.16em;
+  top: -0.2em;
+  font-size: 520px;
+  z-index: 0;
+}
+
+.bf-head {
+  grid-column: 1 / -1;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 10px;
+}
+.bf-head h1 {
+  margin: 0;
+  font-family: var(--p-sans);
+  font-size: 54px;
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+
+.bf-warrior {
+  position: relative;
+  z-index: 1;
+  align-self: end;
+  height: min(46vh, 380px);
+  display: flex;
+  justify-content: center;
+}
+
+.bf-orders {
+  position: relative;
+  z-index: 1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 28px;
+  align-self: center;
+}
+.bf-order {
+  background: var(--p-paper);
+  border: 2px solid var(--p-ink);
+  box-shadow: 8px 8px 0 var(--p-ink);
+  padding: 16px 20px 22px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  animation: bf-slam 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.bf-order:nth-child(2) {
+  animation-delay: 120ms;
+}
+.bf-order:nth-child(3) {
+  animation-delay: 240ms;
+}
+@keyframes bf-slam {
+  from {
+    opacity: 0;
+    transform: translateY(-22px) scale(1.07);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.bf-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: var(--p-hair) solid var(--p-ink);
+  padding-bottom: 8px;
+}
+.bf-no {
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.bf-emblem {
+  font-size: 170px;
+  margin: 14px 0 10px -8px;
+}
+.bf-text h2 {
+  margin: 0 0 8px;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+.bf-text p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.bf-foot {
+  grid-column: 1 / -1;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 20px;
+}
+.bf-btn {
+  appearance: none;
+  border: 2px solid var(--p-ink);
+  border-radius: 0;
+  background: var(--p-red);
+  color: var(--p-paper);
+  font-family: var(--p-sans);
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  padding: 18px 28px 18px 34px;
+  min-width: 300px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  cursor: pointer;
+  box-shadow: 8px 8px 0 var(--p-ink);
+}
+.bf-btn:hover {
+  background: var(--p-red-deep);
+}
+.bf-btn:active {
+  transform: translate(4px, 4px);
+  box-shadow: 4px 4px 0 var(--p-ink);
+}
+.bf-btn:focus-visible {
+  outline: 3px solid var(--p-ink);
+  outline-offset: 4px;
+}
+
+.bf-x1 {
+  top: 22px;
+  left: 28px;
+}
+.bf-x2 {
+  bottom: 12px;
+  left: 28px;
+}
+.bf-x3 {
+  top: 22px;
+  right: 28px;
+}
+
+@media (max-width: 820px) {
+  .bf {
+    padding: 22px 18px 20px;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto;
+    row-gap: 16px;
+  }
+  .bf-bg {
+    font-size: 260px;
+  }
+  .bf-head {
+    padding-right: 84px;
+    gap: 8px;
+  }
+  .bf-head h1 {
+    font-size: 30px;
+  }
+  .bf-warrior {
+    position: absolute;
+    top: 14px;
+    right: 12px;
+    height: 104px;
+  }
+  .bf-orders {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding-right: 6px;
+  }
+  .bf-order {
+    display: grid;
+    grid-template-columns: 92px 1fr;
+    column-gap: 14px;
+    padding: 10px 14px 14px;
+    box-shadow: 6px 6px 0 var(--p-ink);
+  }
+  .bf-top {
+    grid-column: 1 / -1;
+    padding-bottom: 5px;
+  }
+  .bf-no {
+    font-size: 17px;
+  }
+  .bf-emblem {
+    font-size: 92px;
+    margin: 10px 0 0 -4px;
+  }
+  .bf-text {
+    padding-top: 12px;
+  }
+  .bf-text h2 {
+    font-size: 18px;
+    margin-bottom: 5px;
+  }
+  .bf-text p {
+    font-size: 13.5px;
+    line-height: 1.4;
+  }
+  .bf-key {
+    display: none;
+  }
+  .bf-btn {
+    width: calc(100% - 6px);
+    min-width: 0;
+    font-size: 20px;
+    padding: 16px 22px 16px 26px;
+    box-shadow: 6px 6px 0 var(--p-ink);
+    margin-right: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bf-order {
+    animation: none;
+  }
+}

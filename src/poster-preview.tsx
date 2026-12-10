@@ -25,7 +25,7 @@ function View() {
   }
   if (view === 'warrior') {
     return (
-      <div className="poster-root" style={{ minHeight: '100vh', padding: 32, display: 'flex', gap: 28, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+      <div className="poster-root" style={{ minHeight: '100vh', boxSizing: 'border-box', padding: 32, display: 'flex', gap: 28, alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <Warrior size={40} />
         <Warrior size={40} pose="walk" />
         <Warrior size={40} pose="strike" />
