@@ -11,5 +11,10 @@ export const supabase: SupabaseClient | null =
           autoRefreshToken: true,
           detectSessionInUrl: false,
         },
+        realtime: {
+          params: {
+            eventsPerSecond: 10,
+          },
+        },
       })
     : null

@@ -5,6 +5,9 @@ import { supabase } from './supabase'
 
 const KEY = 'hanzi-road'
 const MAP_CHANNEL = 'hanzi-road:map'
+const LEADERBOARD_DEBOUNCE_MS = 400
+const PRESENCE_TRACK_MIN_MS = 250
+const NODE_UPDATE_DEBOUNCE_MS = 300
 
 function read<T>(name: string, fallback: T): T {
   try {
@@ -90,6 +93,31 @@ let playerPromise: Promise<Player> | null = null
 let cachedPlayer: Player | null = null
 let remoteReady = false
 
+// One-shot prefetched current_node_id from initPlayer() so the initial loadProgress()
+// avoids a redundant players table query.
+let prefetchedCurrentNode: { available: boolean; value: string | null } = { available: false, value: null }
+
+// In-flight request deduplication (prevents double fetches under StrictMode or concurrent mounts)
+let inFlightProgress: Promise<Progress> | null = null
+const inFlightLeaderboards = new Map<string, Promise<LeaderboardEntry[]>>()
+
+// Coalesced current_node_id persistence
+let lastSyncedNodeId: string | null | undefined = undefined
+let nodeUpdateTimer: ReturnType<typeof setTimeout> | null = null
+let pendingNodeId: string | null = null
+let pendingNodeResolvers: Array<() => void> = []
+
+function cancelPendingNodeUpdate(syncedNodeId: string | null): void {
+  lastSyncedNodeId = syncedNodeId
+  if (nodeUpdateTimer !== null) {
+    clearTimeout(nodeUpdateTimer)
+    nodeUpdateTimer = null
+  }
+  const resolvers = pendingNodeResolvers
+  pendingNodeResolvers = []
+  for (const resolve of resolvers) resolve()
+}
+
 async function initPlayer(): Promise<Player> {
   if (!supabase) {
     warnOnce('Supabase env not configured')
@@ -110,25 +138,47 @@ async function initPlayer(): Promise<Player> {
     }
     if (!user) throw new Error('Anonymous sign-in returned no user')
 
-    const existingLocal = read<Player | null>('player', null)
-    const initialName =
-      existingLocal && existingLocal.id === user.id
-        ? sanitizeName(existingLocal.name, defaultTravelerName())
-        : defaultTravelerName()
-
-    const { error: upsertErr } = await supabase
+    // Read existing player row first (1 round-trip for returning users, no write needed).
+    const { data: existingRow, error: readErr } = await supabase
       .from('players')
-      .upsert({ id: user.id, name: initialName }, { onConflict: 'id', ignoreDuplicates: true })
-    if (upsertErr) throw upsertErr
-
-    const { data: row, error: fetchErr } = await supabase
-      .from('players')
-      .select('id, name')
+      .select('id, name, current_node_id')
       .eq('id', user.id)
-      .single()
-    if (fetchErr) throw fetchErr
+      .maybeSingle()
+    if (readErr) throw readErr
+
+    let row = existingRow
+    if (!row) {
+      const existingLocal = read<Player | null>('player', null)
+      const initialName =
+        existingLocal && existingLocal.id === user.id
+          ? sanitizeName(existingLocal.name, defaultTravelerName())
+          : defaultTravelerName()
+
+      const { data: insertedRow, error: upsertErr } = await supabase
+        .from('players')
+        .upsert({ id: user.id, name: initialName }, { onConflict: 'id', ignoreDuplicates: true })
+        .select('id, name, current_node_id')
+        .maybeSingle()
+      if (upsertErr) throw upsertErr
+
+      if (insertedRow) {
+        row = insertedRow
+      } else {
+        // Row was created concurrently by another tab; fetch it.
+        const { data: fetchedRow, error: fetchErr } = await supabase
+          .from('players')
+          .select('id, name, current_node_id')
+          .eq('id', user.id)
+          .single()
+        if (fetchErr) throw fetchErr
+        row = fetchedRow
+      }
+    }
 
     const player: Player = { id: row.id as string, name: row.name as string }
+    const nodeId = (row.current_node_id as string | null) ?? null
+    prefetchedCurrentNode = { available: true, value: nodeId }
+    lastSyncedNodeId = nodeId
     cachedPlayer = player
     remoteReady = true
     write('player', player)
@@ -151,11 +201,51 @@ interface MapSession {
   currentNodeId: string | null
   player: Player | null
   channel: RealtimeChannel | null
-  track: () => void
+  lastTrackedKey: string | null
+  lastTrackAt: number
+  trackTimer: ReturnType<typeof setTimeout> | null
+  track: (immediate?: boolean) => void
+  clearTrackTimer: () => void
 }
 
 let activeMapSession: MapSession | null = null
 let mapOpChain: Promise<void> = Promise.resolve()
+
+function enqueueMapOp(op: () => Promise<void>): void {
+  mapOpChain = mapOpChain
+    .then(op)
+    .catch((err) => {
+      warnOnce('map presence operation failed', err)
+    })
+}
+
+function teardownMapSession(session: MapSession): void {
+  if (!session.active) return
+  session.active = false
+  session.clearTrackTimer()
+  if (activeMapSession === session) {
+    activeMapSession = null
+  }
+  enqueueMapOp(async () => {
+    if (!session.channel || !supabase) return
+    const ch = session.channel
+    const wasSubscribed = session.subscribed
+    session.channel = null
+    session.subscribed = false
+    if (wasSubscribed) {
+      try {
+        await ch.untrack()
+      } catch {
+        // ignore teardown errors
+      }
+    }
+    try {
+      await supabase.removeChannel(ch)
+    } catch {
+      // ignore teardown errors
+    }
+  })
+}
 
 export const api: GameApi = {
   getPlayer(): Promise<Player> {
@@ -168,6 +258,8 @@ export const api: GameApi = {
   async setPlayerName(name: string): Promise<Player> {
     const current = await this.getPlayer()
     const nextName = sanitizeName(name, current.name)
+    if (nextName === current.name) return current
+
     const updated: Player = { ...current, name: nextName }
     cachedPlayer = updated
     playerPromise = Promise.resolve(updated)
@@ -175,7 +267,7 @@ export const api: GameApi = {
 
     if (activeMapSession && activeMapSession.active) {
       activeMapSession.player = updated
-      activeMapSession.track()
+      activeMapSession.track(true)
     }
 
     if (supabase && remoteReady) {
@@ -193,90 +285,124 @@ export const api: GameApi = {
     return updated
   },
 
-  async loadProgress(): Promise<Progress> {
-    const player = await this.getPlayer()
-    const local = read<Progress>('progress', emptyProgress)
+  loadProgress(): Promise<Progress> {
+    if (inFlightProgress) return inFlightProgress
 
-    if (!supabase || !remoteReady) {
-      return local
-    }
+    const run = (async (): Promise<Progress> => {
+      const player = await this.getPlayer()
+      const local = read<Progress>('progress', emptyProgress)
 
-    try {
-      const [playerRes, levelsRes, bossesRes] = await Promise.all([
-        supabase
-          .from('players')
-          .select('current_node_id')
-          .eq('id', player.id)
-          .maybeSingle(),
-        supabase
-          .from('level_progress')
-          .select('level_id, stars, completed_at')
-          .eq('player_id', player.id),
-        supabase
-          .from('boss_results')
-          .select('boss_id, score, created_at')
-          .eq('player_id', player.id)
-          .eq('won', true),
-      ])
-
-      if (playerRes.error) throw playerRes.error
-      if (levelsRes.error) throw levelsRes.error
-      if (bossesRes.error) throw bossesRes.error
-
-      const levels: Progress['levels'] = {}
-      for (const row of levelsRes.data ?? []) {
-        const levelId = row.level_id as string
-        levels[levelId] = {
-          stars: clampStars(Number(row.stars)),
-          completedAt: row.completed_at as string,
-        }
+      if (!supabase || !remoteReady) {
+        return local
       }
 
-      const bosses: Progress['bosses'] = {}
-      for (const row of bossesRes.data ?? []) {
-        const bossId = row.boss_id as string
-        const score = Number(row.score)
-        const createdAt = row.created_at as string
-        const prev = bosses[bossId]
-        if (!prev) {
-          bosses[bossId] = { bestScore: score, defeatedAt: createdAt }
-        } else {
-          bosses[bossId] = {
-            bestScore: Math.max(prev.bestScore, score),
-            defeatedAt: createdAt < prev.defeatedAt ? createdAt : prev.defeatedAt,
+      try {
+        const usePrefetched = prefetchedCurrentNode.available
+        const prefetchedValue = prefetchedCurrentNode.value
+        prefetchedCurrentNode = { available: false, value: null }
+
+        const [playerRes, levelsRes, bossesRes] = await Promise.all([
+          usePrefetched
+            ? Promise.resolve({ data: { current_node_id: prefetchedValue }, error: null })
+            : supabase
+                .from('players')
+                .select('current_node_id')
+                .eq('id', player.id)
+                .maybeSingle(),
+          supabase
+            .from('level_progress')
+            .select('level_id, stars, completed_at')
+            .eq('player_id', player.id),
+          supabase
+            .from('boss_results')
+            .select('boss_id, score, created_at')
+            .eq('player_id', player.id)
+            .eq('won', true),
+        ])
+
+        if (playerRes.error) throw playerRes.error
+        if (levelsRes.error) throw levelsRes.error
+        if (bossesRes.error) throw bossesRes.error
+
+        const levels: Progress['levels'] = {}
+        for (const row of levelsRes.data ?? []) {
+          const levelId = row.level_id as string
+          levels[levelId] = {
+            stars: clampStars(Number(row.stars)),
+            completedAt: row.completed_at as string,
           }
         }
-      }
 
-      const progress: Progress = {
-        levels,
-        bosses,
-        currentNodeId: (playerRes.data?.current_node_id as string | null) ?? null,
+        const bosses: Progress['bosses'] = {}
+        for (const row of bossesRes.data ?? []) {
+          const bossId = row.boss_id as string
+          const score = Number(row.score)
+          const createdAt = row.created_at as string
+          const prev = bosses[bossId]
+          if (!prev) {
+            bosses[bossId] = { bestScore: score, defeatedAt: createdAt }
+          } else {
+            bosses[bossId] = {
+              bestScore: Math.max(prev.bestScore, score),
+              defeatedAt: createdAt < prev.defeatedAt ? createdAt : prev.defeatedAt,
+            }
+          }
+        }
+
+        const currentNodeId = (playerRes.data?.current_node_id as string | null) ?? null
+        lastSyncedNodeId = currentNodeId
+        const progress: Progress = { levels, bosses, currentNodeId }
+        write('progress', progress)
+        return progress
+      } catch (err) {
+        warnOnce('loadProgress failed', err)
+        return local
       }
-      write('progress', progress)
-      return progress
-    } catch (err) {
-      warnOnce('loadProgress failed', err)
-      return local
-    }
+    })().finally(() => {
+      inFlightProgress = null
+    })
+
+    inFlightProgress = run
+    return run
   },
 
   async setCurrentNode(nodeId: string | null): Promise<void> {
     const local = read<Progress>('progress', emptyProgress)
-    write('progress', { ...local, currentNodeId: nodeId })
+    if (local.currentNodeId !== nodeId) {
+      write('progress', { ...local, currentNodeId: nodeId })
+    }
 
     const player = await this.getPlayer()
     if (!supabase || !remoteReady) return
+    if (nodeId === lastSyncedNodeId && nodeUpdateTimer === null) return
 
-    try {
-      const { error } = await supabase
-        .from('players')
-        .update({ current_node_id: nodeId })
-        .eq('id', player.id)
-      if (error) throw error
-    } catch (err) {
-      warnOnce('setCurrentNode failed', err)
-    }
+    pendingNodeId = nodeId
+    return new Promise<void>((resolve) => {
+      pendingNodeResolvers.push(resolve)
+      if (nodeUpdateTimer !== null) {
+        clearTimeout(nodeUpdateTimer)
+      }
+      nodeUpdateTimer = setTimeout(async () => {
+        nodeUpdateTimer = null
+        const targetNodeId = pendingNodeId
+        const resolvers = pendingNodeResolvers
+        pendingNodeResolvers = []
+
+        if (supabase && remoteReady && targetNodeId !== lastSyncedNodeId) {
+          try {
+            const { error } = await supabase
+              .from('players')
+              .update({ current_node_id: targetNodeId })
+              .eq('id', player.id)
+            if (error) throw error
+            lastSyncedNodeId = targetNodeId
+          } catch (err) {
+            warnOnce('setCurrentNode failed', err)
+          }
+        }
+        for (const done of resolvers) done()
+      }, NODE_UPDATE_DEBOUNCE_MS)
+    })
   },
 
   async completeLevel(levelId: string, stars: 1 | 2 | 3): Promise<Progress> {
@@ -297,6 +423,8 @@ export const api: GameApi = {
 
     const player = await this.getPlayer()
     if (!supabase || !remoteReady) return next
+
+    cancelPendingNodeUpdate(levelId)
 
     try {
       const [levelRes, playerRes] = await Promise.all([
@@ -371,21 +499,31 @@ export const api: GameApi = {
 
     if (!supabase || !remoteReady) return next
 
+    if (won) {
+      cancelPendingNodeUpdate(bossId)
+    }
+
     try {
-      const { error: insertErr } = await supabase.from('boss_results').insert({
+      const insertPromise = supabase.from('boss_results').insert({
         player_id: player.id,
         boss_id: bossId,
         score: safeScore,
         won,
       })
-      if (insertErr) throw insertErr
 
       if (won) {
-        const { error: nodeErr } = await supabase
-          .from('players')
-          .update({ current_node_id: bossId })
-          .eq('id', player.id)
-        if (nodeErr) throw nodeErr
+        const [insertRes, nodeRes] = await Promise.all([
+          insertPromise,
+          supabase
+            .from('players')
+            .update({ current_node_id: bossId })
+            .eq('id', player.id),
+        ])
+        if (insertRes.error) throw insertRes.error
+        if (nodeRes.error) throw nodeRes.error
+      } else {
+        const { error: insertErr } = await insertPromise
+        if (insertErr) throw insertErr
       }
     } catch (err) {
       warnOnce('submitBossResult failed', err)
@@ -394,37 +532,47 @@ export const api: GameApi = {
     return next
   },
 
-  async getLeaderboard(bossId: string): Promise<LeaderboardEntry[]> {
-    const localFallback = () => dedupeLeaderboard(read<LeaderboardEntry[]>(`board:${bossId}`, []))
+  getLeaderboard(bossId: string): Promise<LeaderboardEntry[]> {
+    const existing = inFlightLeaderboards.get(bossId)
+    if (existing) return existing
 
-    await this.getPlayer()
-    if (!supabase || !remoteReady) {
-      return localFallback()
-    }
+    const run = (async (): Promise<LeaderboardEntry[]> => {
+      const localFallback = () => dedupeLeaderboard(read<LeaderboardEntry[]>(`board:${bossId}`, []))
 
-    try {
-      const { data, error } = await supabase
-        .from('boss_leaderboard')
-        .select('player_id, name, score, created_at')
-        .eq('boss_id', bossId)
-        .order('score', { ascending: false })
-        .order('created_at', { ascending: true })
-        .limit(10)
+      await this.getPlayer()
+      if (!supabase || !remoteReady) {
+        return localFallback()
+      }
 
-      if (error) throw error
+      try {
+        const { data, error } = await supabase
+          .from('boss_leaderboard')
+          .select('player_id, name, score, created_at')
+          .eq('boss_id', bossId)
+          .order('score', { ascending: false })
+          .order('created_at', { ascending: true })
+          .limit(10)
 
-      const entries: LeaderboardEntry[] = (data ?? []).map((row) => ({
-        playerId: row.player_id as string,
-        name: row.name as string,
-        score: Number(row.score),
-        createdAt: row.created_at as string,
-      }))
-      write(`board:${bossId}`, entries)
-      return entries
-    } catch (err) {
-      warnOnce('getLeaderboard failed', err)
-      return localFallback()
-    }
+        if (error) throw error
+
+        const entries: LeaderboardEntry[] = (data ?? []).map((row) => ({
+          playerId: row.player_id as string,
+          name: row.name as string,
+          score: Number(row.score),
+          createdAt: row.created_at as string,
+        }))
+        write(`board:${bossId}`, entries)
+        return entries
+      } catch (err) {
+        warnOnce('getLeaderboard failed', err)
+        return localFallback()
+      }
+    })().finally(() => {
+      inFlightLeaderboards.delete(bossId)
+    })
+
+    inFlightLeaderboards.set(bossId, run)
+    return run
   },
 
   subscribeLeaderboard(bossId: string, onChange: (entries: LeaderboardEntry[]) => void): () => void {
@@ -432,37 +580,62 @@ export const api: GameApi = {
 
     let active = true
     let channel: RealtimeChannel | null = null
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null
+    let fetchSeq = 0
 
-    void this.getPlayer().then(() => {
-      if (!active || !supabase || !remoteReady) return
+    const scheduleRefresh = () => {
+      if (!active) return
+      if (debounceTimer !== null) {
+        clearTimeout(debounceTimer)
+      }
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null
+        if (!active) return
+        const seq = ++fetchSeq
+        void api
+          .getLeaderboard(bossId)
+          .then((entries) => {
+            if (active && seq === fetchSeq) onChange(entries)
+          })
+          .catch(() => {
+            // getLeaderboard already logs and falls back
+          })
+      }, LEADERBOARD_DEBOUNCE_MS)
+    }
 
-      const client = supabase
-      channel = client
-        .channel(`boss-leaderboard:${bossId}:${++channelSeq}`)
-        .on(
-          'postgres_changes',
-          {
-            event: 'INSERT',
-            schema: 'public',
-            table: 'boss_results',
-            filter: `boss_id=eq.${bossId}`,
-          },
-          () => {
-            if (!active) return
-            void api.getLeaderboard(bossId).then((entries) => {
-              if (active) onChange(entries)
-            })
-          },
-        )
-        .subscribe((status, err) => {
-          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-            warnOnce('leaderboard realtime channel failed', err)
-          }
-        })
-    })
+    void this.getPlayer()
+      .then(() => {
+        if (!active || !supabase || !remoteReady) return
+
+        const client = supabase
+        channel = client
+          .channel(`boss-leaderboard:${bossId}:${++channelSeq}`)
+          .on(
+            'postgres_changes',
+            {
+              event: 'INSERT',
+              schema: 'public',
+              table: 'boss_results',
+              filter: `boss_id=eq.${bossId}`,
+            },
+            scheduleRefresh,
+          )
+          .subscribe((status, err) => {
+            if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+              warnOnce('leaderboard realtime channel failed', err)
+            }
+          })
+      })
+      .catch(() => {
+        // initPlayer handles fallback
+      })
 
     return () => {
       active = false
+      if (debounceTimer !== null) {
+        clearTimeout(debounceTimer)
+        debounceTimer = null
+      }
       if (channel && supabase) {
         const ch = channel
         channel = null
@@ -476,22 +649,56 @@ export const api: GameApi = {
       return { move() {}, leave() {} }
     }
 
+    // Ensure any leaked prior map session is torn down before opening a new one.
+    if (activeMapSession && activeMapSession.active) {
+      teardownMapSession(activeMapSession)
+    }
+
     const session: MapSession = {
       active: true,
       subscribed: false,
       currentNodeId: read<Progress>('progress', emptyProgress).currentNodeId,
       player: cachedPlayer,
       channel: null,
-      track() {
-        if (!this.active || !this.subscribed || !this.channel || !this.player) return
-        const payload: Traveler = {
-          playerId: this.player.id,
-          name: this.player.name,
-          nodeId: this.currentNodeId,
+      lastTrackedKey: null,
+      lastTrackAt: 0,
+      trackTimer: null,
+      clearTrackTimer() {
+        if (this.trackTimer !== null) {
+          clearTimeout(this.trackTimer)
+          this.trackTimer = null
         }
-        void this.channel.track(payload).catch((err) => {
-          warnOnce('map presence track failed', err)
-        })
+      },
+      track(immediate = false) {
+        if (!this.active || !this.subscribed || !this.channel || !this.player) return
+        const key = `${this.player.id}|${this.player.name}|${this.currentNodeId ?? ''}`
+        if (key === this.lastTrackedKey) return
+
+        const sendNow = () => {
+          this.trackTimer = null
+          if (!this.active || !this.subscribed || !this.channel || !this.player) return
+          const latestKey = `${this.player.id}|${this.player.name}|${this.currentNodeId ?? ''}`
+          if (latestKey === this.lastTrackedKey) return
+          this.lastTrackedKey = latestKey
+          this.lastTrackAt = Date.now()
+          const payload: Traveler = {
+            playerId: this.player.id,
+            name: this.player.name,
+            nodeId: this.currentNodeId,
+          }
+          void this.channel.track(payload).catch((err) => {
+            this.lastTrackedKey = null
+            warnOnce('map presence track failed', err)
+          })
+        }
+
+        const elapsed = Date.now() - this.lastTrackAt
+        if (immediate || elapsed >= PRESENCE_TRACK_MIN_MS) {
+          this.clearTrackTimer()
+          sendNow()
+        } else if (this.trackTimer === null) {
+          this.trackTimer = setTimeout(sendNow, PRESENCE_TRACK_MIN_MS - elapsed)
+        }
       },
     }
 
@@ -499,77 +706,55 @@ export const api: GameApi = {
 
     // Serialize join/leave operations on the shared MAP_CHANNEL topic so StrictMode
     // mount -> unmount -> remount never collides on the same channel name.
-    mapOpChain = mapOpChain.then(async () => {
-      try {
-        const player = await this.getPlayer()
-        if (!session.active || !supabase || !remoteReady) return
+    enqueueMapOp(async () => {
+      const player = await this.getPlayer()
+      if (!session.active || !supabase || !remoteReady) return
 
-        session.player = player
-        const client = supabase
-        const ch = client.channel(MAP_CHANNEL, {
-          config: { presence: { key: player.id } },
-        })
-        session.channel = ch
+      session.player = player
+      const client = supabase
+      const ch = client.channel(MAP_CHANNEL, {
+        config: { presence: { key: player.id } },
+      })
+      session.channel = ch
 
-        ch.on('presence', { event: 'sync' }, () => {
-          if (!session.active) return
-          const state = ch.presenceState<Traveler>()
-          const deduped = new Map<string, Traveler>()
-          for (const presences of Object.values(state)) {
-            for (const item of presences) {
-              if (item && typeof item.playerId === 'string' && typeof item.name === 'string') {
-                deduped.set(item.playerId, {
-                  playerId: item.playerId,
-                  name: item.name,
-                  nodeId: typeof item.nodeId === 'string' ? item.nodeId : null,
-                })
-              }
+      ch.on('presence', { event: 'sync' }, () => {
+        if (!session.active) return
+        const state = ch.presenceState<Traveler>()
+        const deduped = new Map<string, Traveler>()
+        for (const presences of Object.values(state)) {
+          for (const item of presences) {
+            if (item && typeof item.playerId === 'string' && typeof item.name === 'string') {
+              deduped.set(item.playerId, {
+                playerId: item.playerId,
+                name: item.name,
+                nodeId: typeof item.nodeId === 'string' ? item.nodeId : null,
+              })
             }
           }
-          onChange(Array.from(deduped.values()))
-        })
+        }
+        onChange(Array.from(deduped.values()))
+      })
 
-        ch.subscribe((status, err) => {
-          if (status === 'SUBSCRIBED') {
-            if (!session.active) return
-            session.subscribed = true
-            session.track()
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-            warnOnce('map presence channel failed', err)
-          }
-        })
-      } catch (err) {
-        warnOnce('map presence init failed', err)
-      }
+      ch.subscribe((status, err) => {
+        if (status === 'SUBSCRIBED') {
+          if (!session.active) return
+          session.subscribed = true
+          session.track(true)
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          warnOnce('map presence channel failed', err)
+        }
+      })
     })
 
     return {
       move(nodeId: string | null) {
+        if (!session.active) return
+        if (session.currentNodeId === nodeId) return
         session.currentNodeId = nodeId
         session.track()
       },
       leave() {
-        if (!session.active) return
-        session.active = false
-        if (activeMapSession === session) {
-          activeMapSession = null
-        }
-        mapOpChain = mapOpChain.then(async () => {
-          if (!session.channel || !supabase) return
-          const ch = session.channel
-          session.channel = null
-          session.subscribed = false
-          try {
-            await ch.untrack()
-          } catch {
-            // ignore teardown errors
-          }
-          try {
-            await supabase.removeChannel(ch)
-          } catch {
-            // ignore teardown errors
-          }
-        })
+        teardownMapSession(session)
       },
     }
   },
