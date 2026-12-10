@@ -42,6 +42,7 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
   const pool = useMemo(() => (route ? buildPool(content, route) : []), [content, route])
 
   const [phase, setPhase] = useState<Phase>('intro')
+  const [blow, setBlow] = useState<'won' | 'lost' | null>(null)
   const [fight, setFight] = useState<Fight | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const fightRef = useRef<Fight | null>(null)
@@ -60,6 +61,7 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
 
   useEffect(() => {
     setMusic('boss')
+    playSfx('bossIntro')
     const pending = timers.current
     return () => {
       pending.forEach((id) => window.clearTimeout(id))
@@ -94,6 +96,7 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
     }
     setFight(first)
     setNow(Date.now())
+    setBlow(null)
     setPhase('fight')
   }
 
@@ -101,7 +104,10 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
     (won: boolean, score: number) => {
       if (!boss || submitted.current) return
       submitted.current = true
-      playSfx(won ? 'bossWin' : 'bossLose')
+      // The final blow has its own sound; let it ring before the victory cue.
+      if (won) later(() => playSfx('bossWin'), 900)
+      else playSfx('bossLose')
+      setBlow(won ? 'won' : 'lost')
       api
         .submitBossResult(boss.id, { score, won })
         .then(onProgress)
@@ -132,7 +138,7 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
           feedback: { chosen, correct, gained },
           hitKey: current.hitKey + 1,
         }
-        playSfx('bossHit')
+        playSfx(next.hp <= 0 ? 'finalBlow' : 'bossHit')
       } else {
         const id = current.question.level.id
         next = {
@@ -219,7 +225,7 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
     return (
       <main className="boss-screen boss-screen-missing">
         <p>This road leads nowhere.</p>
-        <button className="boss-btn" onClick={back}>
+        <button className="ink-btn ink-btn--ghost" onClick={back}>
           Back to the map
         </button>
       </main>
@@ -235,7 +241,7 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
           ← Map
         </button>
         <div className="boss-intro-stage">
-          <BossFigure color={route.color} nameZh={boss.nameZh} className="boss-figure-enter" />
+          <BossFigure bossId={boss.id} color={route.color} nameZh={boss.nameZh} className="boss-figure-enter" />
           <div className="boss-intro-text">
             <p className="boss-intro-city">
               {city ? (
@@ -257,7 +263,7 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
             <p className="boss-intro-rules">
               {boss.hp} strikes to win · {MAX_HEARTS} hearts · {boss.secondsPerQuestion}s per question · {pool.length} characters
             </p>
-            <button className="boss-btn boss-btn-begin" onClick={start} disabled={pool.length === 0} autoFocus>
+            <button className="ink-btn ink-btn--seal boss-btn-begin" onClick={start} disabled={pool.length === 0} autoFocus>
               Begin
             </button>
           </div>
@@ -275,7 +281,7 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
     return (
       <main className={`boss-screen boss-end ${won ? 'boss-end-won' : 'boss-end-lost'}`} style={tint}>
         <div className="boss-end-figure">
-          <BossFigure color={route.color} nameZh={boss.nameZh} className={won ? 'boss-figure-dissolve' : 'boss-figure-gloat'} />
+          <BossFigure bossId={boss.id} color={route.color} nameZh={boss.nameZh} className={won ? 'boss-figure-dissolve' : 'boss-figure-gloat'} />
         </div>
         <section className="boss-panel">
           <div className="boss-seal" aria-hidden="true">
@@ -306,10 +312,10 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
             </>
           )}
           <div className="boss-panel-actions">
-            <button className="boss-btn" onClick={start} autoFocus>
+            <button className="ink-btn ink-btn--seal" onClick={start} autoFocus>
               Fight again
             </button>
-            <button className="boss-btn boss-btn-ghost" onClick={back}>
+            <button className="ink-btn ink-btn--ghost" onClick={back}>
               Back to the map
             </button>
           </div>
@@ -341,7 +347,7 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
             aria-valuemax={boss.hp}
             aria-valuenow={fight.hp}
           >
-            <div className="boss-hp-fill" style={{ width: `${(fight.hp / boss.hp) * 100}%` }} />
+            <div className="boss-hp-fill" style={{ transform: `scaleX(${Math.max(0, fight.hp / boss.hp)})` }} />
             <span className="boss-hp-text">
               {fight.hp} / {boss.hp}
             </span>
@@ -364,7 +370,7 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
 
       <div className="boss-arena">
         <div key={`hit-${fight.hitKey}`} className={fight.hitKey ? 'boss-hit' : ''}>
-          <BossFigure color={route.color} nameZh={boss.nameZh} className="boss-figure-small" />
+          <BossFigure bossId={boss.id} color={route.color} nameZh={boss.nameZh} className="boss-figure-small" />
         </div>
         {fight.feedback?.correct && (
           <span className="boss-gain" key={`gain-${q.key}`}>
@@ -374,7 +380,8 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
       </div>
 
       <div className="boss-incense" aria-hidden="true">
-        <div className="boss-incense-stick" style={{ width: `${fraction * 100}%` }}>
+        <div className="boss-incense-stick" style={{ transform: `scaleX(${fraction})` }} />
+        <div className="boss-incense-ember-track" style={{ transform: `translateX(${(fraction - 1) * 100}%)` }}>
           <span className="boss-incense-ember" />
         </div>
       </div>
@@ -391,7 +398,7 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
         )}
         {q.kind === 'meaningToChar' && <p className="boss-prompt-meaning">“{q.level.meaning}”</p>}
         {q.kind === 'soundToChar' && (
-          <button className="boss-btn boss-btn-sound" onClick={() => void speak(q.level).catch(() => {})}>
+          <button className="ink-btn ink-btn--sm boss-btn-sound" onClick={() => void speak(q.level).catch(() => {})}>
             🔊 Hear it again
           </button>
         )}
@@ -425,6 +432,15 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
           </p>
         )}
       </section>
+      {blow && (
+        <div className={`boss-blow boss-blow-${blow}`} aria-hidden="true">
+          <span className="boss-blow-slash" />
+          <span className="boss-blow-seal ink-seal ink-seal--lg" lang="zh">
+            {blow === 'won' ? '破' : '败'}
+          </span>
+          <span className="boss-blow-word">{blow === 'won' ? 'Final blow!' : 'Struck down'}</span>
+        </div>
+      )}
     </main>
   )
 }

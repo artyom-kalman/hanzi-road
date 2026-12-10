@@ -180,11 +180,21 @@
   color: color-mix(in srgb, var(--paper) 65%, transparent);
 }
 .boss-btn-begin {
+  position: relative;
   margin-top: 8px;
   font-size: 1.4rem;
   padding: 14px 48px;
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--seal) 60%, transparent);
+}
+.boss-btn-begin::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 4px solid color-mix(in srgb, var(--seal) 60%, transparent);
+  opacity: 0;
+  pointer-events: none;
   animation: boss-pulse 2s 1.6s ease-out infinite;
+  will-change: transform, opacity;
 }
 
 @media (min-width: 760px) {
@@ -293,9 +303,12 @@
   overflow: hidden;
 }
 .boss-hp-fill {
+  width: 100%;
   height: 100%;
   background: linear-gradient(90deg, var(--seal), var(--boss-tint));
-  transition: width 0.4s ease-out;
+  transform-origin: left center;
+  transition: transform 0.4s ease-out;
+  will-change: transform;
 }
 .boss-hp-text {
   position: absolute;
@@ -376,11 +389,20 @@
   position: relative;
 }
 .boss-incense-stick {
-  position: relative;
-  height: 100%;
+  position: absolute;
+  inset: 0;
   border-radius: 4px;
   background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 60%, var(--ink)), var(--gold));
-  transition: width 0.1s linear;
+  transform-origin: left center;
+  transition: transform 0.1s linear;
+  will-change: transform;
+}
+.boss-incense-ember-track {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: transform 0.1s linear;
+  will-change: transform;
 }
 .boss-incense-ember {
   position: absolute;
@@ -624,8 +646,8 @@
   to { opacity: 1; transform: none; }
 }
 @keyframes boss-pulse {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--seal) 60%, transparent); }
-  100% { box-shadow: 0 0 0 18px transparent; }
+  0% { transform: scale(1); opacity: 0.9; }
+  100% { transform: scale(1.18, 1.38); opacity: 0; }
 }
 @keyframes boss-glare {
   0%, 100% { transform: translateX(0); }
@@ -697,4 +719,155 @@
     transition-duration: 0.01ms !important;
   }
   /* The dissolve still ends invisible, just without the motion. */
+}
+
+/* ---------- Polish pass: the final blow ---------- */
+.boss-blow {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, rgba(250, 244, 230, 0.9), rgba(250, 244, 230, 0) 62%);
+  animation: boss-blow-flash 0.9s ease-out both;
+}
+.boss-blow-lost { background: radial-gradient(circle at 50% 45%, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.35) 70%); }
+.boss-blow-slash {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  top: 46%;
+  height: 10px;
+  background: linear-gradient(90deg, transparent, var(--paper-light) 20%, #fff 50%, var(--seal) 85%, transparent);
+  border-radius: 50%;
+  transform: rotate(-18deg) scaleX(0);
+  transform-origin: left center;
+  animation: boss-blow-slash 0.32s 0.02s cubic-bezier(0.2, 0.9, 0.2, 1) forwards;
+}
+.boss-blow-lost .boss-blow-slash { display: none; }
+.boss-blow-seal { position: relative; transform: rotate(-6deg); animation: ink-stamp-in 0.4s 0.18s var(--ease-brush) both; box-shadow: 0 6px 30px rgba(0, 0, 0, 0.5); }
+.boss-blow-word {
+  position: relative;
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 7vw, 3rem);
+  color: var(--paper-light);
+  text-shadow: 0 2px 0 var(--ink), 0 0 18px var(--seal);
+  animation: ink-fade-in 0.35s 0.35s var(--ease-brush) both;
+}
+@keyframes boss-blow-flash {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  100% { opacity: 1; }
+}
+@keyframes boss-blow-slash {
+  to { transform: rotate(-18deg) scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boss-blow, .boss-blow-slash, .boss-blow-seal, .boss-blow-word { animation: none; }
+  .boss-blow-slash { display: none; }
+}
+
+/* Polish pass: own the viewport so the paper body never shows around the dark screen */
+.boss-screen { position: fixed; inset: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.boss-back { min-height: 44px; padding: 8px 10px; }
+
+/* ---------- Painted bosses: figure, idle motion, scene backdrops ---------- */
+.boss-figure-painted::before {
+  content: '';
+  position: absolute;
+  inset: 6% 2% -6% 2%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse closest-side, rgba(0, 0, 0, 0.55) 45%, transparent 100%);
+  pointer-events: none;
+}
+.boss-figure-painted .boss-figure-svg {
+  filter: none;
+  border-radius: 46% 46% 42% 42% / 40% 40% 34% 34%;
+  -webkit-mask-image: radial-gradient(ellipse closest-side at 50% 50%, #000 78%, transparent 100%);
+  mask-image: radial-gradient(ellipse closest-side at 50% 50%, #000 78%, transparent 100%);
+}
+.boss-hit .boss-figure-painted .boss-figure-svg {
+  animation: boss-flash-painted 0.45s ease-out;
+}
+@keyframes boss-flash-painted {
+  0% { filter: brightness(3) saturate(0); }
+  100% { filter: none; }
+}
+.boss-figure-painted .boss-figure-glyph { opacity: 0.16; }
+.boss-figure-painted { width: min(340px, 78vw); }
+.boss-figure-painted.boss-figure-small { width: min(170px, 42vw); }
+.boss-end-figure .boss-figure-painted { width: min(170px, 44vw); }
+
+.bf-breathe, .bf-tail, .bf-whisker, .bf-blink { transform-box: fill-box; }
+.bf-breathe { transform-origin: 50% 100%; animation: bf-breathe 5s ease-in-out infinite; }
+.bf-drift { animation: bf-drift 9s ease-in-out infinite alternate; }
+.bf-drift-slow { animation: bf-drift 14s ease-in-out infinite alternate-reverse; }
+.bf-ember { animation: bf-ember 3.4s ease-in-out infinite; }
+.bf-tail { transform-origin: 0% 100%; animation: bf-sway 4.5s ease-in-out infinite alternate; }
+.bf-whisker { transform-origin: 100% 50%; animation: bf-sway 3.2s ease-in-out infinite alternate; }
+.bf-whisker-b { animation-duration: 3.9s; animation-direction: alternate-reverse; }
+.bf-blink { transform-origin: 50% 0%; transform: scaleY(0); animation: bf-blink 5.5s linear infinite; }
+.bf-snow { animation: bf-snow 7s linear infinite; }
+
+@keyframes bf-breathe {
+  0%, 100% { transform: none; }
+  50% { transform: scale(1.012, 1.02); }
+}
+@keyframes bf-drift {
+  from { transform: translateX(-7px); }
+  to { transform: translateX(7px); }
+}
+@keyframes bf-ember {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+@keyframes bf-sway {
+  from { transform: rotate(-4deg); }
+  to { transform: rotate(5deg); }
+}
+@keyframes bf-blink {
+  0%, 92%, 100% { transform: scaleY(0); }
+  95%, 97% { transform: scaleY(1); }
+}
+@keyframes bf-snow {
+  from { transform: translate(6px, -14px); opacity: 0; }
+  20%, 80% { opacity: 0.9; }
+  to { transform: translate(-10px, 26px); opacity: 0; }
+}
+
+/* The pit and the low sun */
+.boss-intro:has(.boss-figure--general-tao),
+.boss-fight:has(.boss-figure--general-tao) {
+  background:
+    linear-gradient(104deg, rgba(255, 196, 96, 0.2) 0%, rgba(255, 170, 70, 0.07) 26%, transparent 46%),
+    radial-gradient(ellipse 70% 55% at 0% 22%, rgba(236, 160, 62, 0.42), transparent 70%),
+    radial-gradient(ellipse 90% 40% at 50% 108%, color-mix(in srgb, var(--boss-tint) 22%, transparent), transparent 70%),
+    linear-gradient(180deg, #1d120a 0%, #120a06 55%, #070403 100%);
+}
+/* The night sea */
+.boss-intro:has(.boss-figure--ao-qin),
+.boss-fight:has(.boss-figure--ao-qin) {
+  background:
+    radial-gradient(circle 90px at 84% 12%, rgba(226, 255, 240, 0.16), transparent 70%),
+    radial-gradient(ellipse 80% 45% at 30% 20%, rgba(20, 110, 118, 0.5), transparent 70%),
+    radial-gradient(ellipse 100% 36% at 50% 106%, color-mix(in srgb, var(--boss-tint) 20%, transparent), transparent 70%),
+    repeating-radial-gradient(ellipse 120% 60% at 50% 135%, rgba(110, 220, 200, 0.05) 0 2px, transparent 2px 26px),
+    linear-gradient(180deg, #05222b 0%, #04161c 50%, #020b0f 100%);
+}
+/* The snow peaks */
+.boss-intro:has(.boss-figure--snow-lion),
+.boss-fight:has(.boss-figure--snow-lion) {
+  background:
+    radial-gradient(circle 70px at 86% 10%, rgba(240, 250, 255, 0.3), transparent 70%),
+    radial-gradient(ellipse 90% 40% at 50% 8%, color-mix(in srgb, var(--boss-tint) 20%, transparent), transparent 70%),
+    linear-gradient(180deg, transparent 62%, rgba(150, 185, 220, 0.16) 100%),
+    linear-gradient(180deg, #0a1326 0%, #142744 55%, #1d3557 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boss-figure-painted [class^='bf-'],
+  .boss-figure-painted .boss-figure-pupil { animation: none !important; }
 }
