@@ -3,6 +3,7 @@ import './CityPoster.css'
 import type { City, Level } from '../game/types'
 import { CliffScene, SkyScene } from './PosterScenes'
 import { formatCoords } from '../screens/title/coords'
+import { Chrysanthemum, GoldCloud } from './Ornaments'
 
 export type PosterSceneStyle = 'sky' | 'cliff'
 
@@ -17,7 +18,7 @@ export interface CityPosterProps {
   className?: string
 }
 
-const CLIFF_CITIES = new Set(['datong', 'chongqing', 'chengdu', 'kunming', 'dali', 'lhasa'])
+const CLIFF_CITIES = new Set(['datong', 'chongqing', 'chengdu', 'kunming', 'dali', 'lhasa', 'xining', 'dunhuang', 'turpan', 'kashgar', 'jilin', 'heihe'])
 
 const pad = (n: number) => String(n).padStart(3, '0')
 
@@ -30,6 +31,7 @@ export function CityPoster({ level, city, index, total, scene, className }: City
     >
       <div className="poster-pic pc-pic">
         {style === 'cliff' ? <CliffScene variant={index} /> : <SkyScene variant={index} />}
+        <GoldCloud size={160} className="orn-pc-cloud" />
       </div>
       <div className="poster-glyph pc-glyph" aria-hidden="true">
         {level.hanzi}
@@ -39,6 +41,7 @@ export function CityPoster({ level, city, index, total, scene, className }: City
         <span className="poster-vertical">{city.name.replace(/[^A-Za-z]/g, '')}</span>
       </div>
       <div className="poster-label pc-arch">
+        <Chrysanthemum size={18} className="orn-pc-mark" />
         Archive {pad(index + 1)} / {pad(total)}
       </div>
       <div className="poster-label poster-label--light pc-piclab">{formatCoords(city)}</div>

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { ScreenProps } from '../game/types'
 import { api } from '../lib/api'
 import { isMuted, playSfx, setMusic, setMuted, stopSpeech, unlockAudio } from '../lib/audio'
+import { CityPoster } from '../components/CityPoster'
+import '../styles/poster.css'
 import Arrive from './level/Arrive'
 import Meet from './level/Meet'
 import Recall from './level/Recall'
@@ -16,6 +18,17 @@ const STEPS: { id: Step; zh: string; en: string }[] = [
   { id: 'recall', zh: '忆', en: 'Recall' },
   { id: 'arrive', zh: '到', en: 'Arrive' },
 ]
+
+// The city poster opens a level entered from the map. Deep links skip it (tests and previews
+// land on the lesson itself) unless `&poster=1` is given.
+function initialPoster(): boolean {
+  try {
+    const q = new URLSearchParams(window.location.search)
+    return q.get('poster') === '1' || !q.has('screen')
+  } catch {
+    return true
+  }
+}
 
 // Preview aid: `&step=trace` (or recall, arrive) opens the level on that step.
 function initialStep(): Step {
@@ -40,6 +53,7 @@ export default function LevelScreen({ content, levelId, navigate, onProgress }: 
 
   const [run, setRun] = useState(0)
   const [step, setStep] = useState<Step>(initialStep)
+  const [poster, setPoster] = useState(initialPoster)
   const [traceMistakes, setTraceMistakes] = useState(0)
   const [stars, setStars] = useState<1 | 2 | 3>(1)
   const [saving, setSaving] = useState(false)
@@ -83,6 +97,30 @@ export default function LevelScreen({ content, levelId, navigate, onProgress }: 
     )
   }
 
+  if (poster && city && step === 'meet') {
+    return (
+      <main className="level-poster" onPointerDown={unlockAudio}>
+        <CityPoster level={level} city={city} index={content.levels.indexOf(level)} total={content.levels.length} />
+        <div className="level-poster-actions">
+          <button type="button" className="poster-btn level-poster-back" onClick={() => navigate({ name: 'map' })}>
+            ← Map
+          </button>
+          <button
+            type="button"
+            className="poster-btn"
+            autoFocus
+            onClick={() => {
+              playSfx('begin')
+              setPoster(false)
+            }}
+          >
+            Take the city →
+          </button>
+        </div>
+      </main>
+    )
+  }
+
   const stepIndex = STEPS.findIndex((s) => s.id === step)
 
   return (
@@ -113,7 +151,12 @@ export default function LevelScreen({ content, levelId, navigate, onProgress }: 
             setMutedState(!muted)
           }}
         >
-          {muted ? '🔇' : '🔊'}
+          <span className="mh-mute-glyph" aria-hidden="true">
+            ♪
+          </span>
+          <span className="mh-label" aria-hidden="true">
+            {muted ? 'Off' : 'On'}
+          </span>
         </button>
       </nav>
 

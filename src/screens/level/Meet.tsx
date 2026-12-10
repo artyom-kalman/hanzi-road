@@ -1,9 +1,21 @@
 import HanziWriter from 'hanzi-writer'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { City, Level } from '../../game/types'
+import { content } from '../../game/content'
+import type { City, Level, Tone } from '../../game/types'
 import { speak } from '../../lib/audio'
+import { formatCoords } from '../title/coords'
 import CityScene from './Scene'
 import { cssVar, PracticeGrid, prefersReducedMotion, SoundButton, ToneContour, writerSize } from './shared'
+
+const TONE_BADGE: Record<Tone, string> = {
+  1: 'TONE 1 · HIGH & LEVEL',
+  2: 'TONE 2 · RISING',
+  3: 'TONE 3 · DIPPING',
+  4: 'TONE 4 · FALLING',
+  5: 'TONE 5 · NEUTRAL',
+}
+
+const pad = (n: number) => String(n).padStart(3, '0')
 
 export default function Meet({ level, city, onNext }: { level: Level; city: City | undefined; onNext(): void }) {
   const writerRef = useRef<HTMLDivElement>(null)
@@ -62,8 +74,25 @@ export default function Meet({ level, city, onNext }: { level: Level; city: City
     }
   }, [level.hanzi, size, say])
 
+  const levelIndex = content.levels.findIndex((l) => l.id === level.id)
+  const archiveLabel = `ARCHIVE ${pad(levelIndex >= 0 ? levelIndex + 1 : 1)} / ${pad(content.levels.length)}`
+  const coordsLabel = city ? formatCoords(city) : ''
+  const cityVertical = (city?.name ?? level.cityId).replace(/[^A-Za-z]/g, '')
+
   return (
     <section className="level-step level-meet">
+      <div className="pm-backdrop" aria-hidden="true">
+        <div className="poster-glyph pm-glyph">{level.hanzi}</div>
+        <div className="poster-vertical pm-col">{cityVertical}</div>
+        <span className="poster-rule poster-rule--v pm-rv" />
+      </div>
+
+      <div className="pm-meta-bar">
+        <span className="poster-label poster-label--red">{archiveLabel}</span>
+        {coordsLabel && <span className="poster-label">{coordsLabel}</span>}
+        <span className="poster-label">{TONE_BADGE[level.tone]}</span>
+      </div>
+
       <header className="level-titlecard level-scenecard">
         <CityScene cityId={level.cityId} />
         <p className="level-kicker">You arrive in</p>
@@ -74,21 +103,37 @@ export default function Meet({ level, city, onNext }: { level: Level; city: City
         <p className="level-city-pinyin">{city?.pinyin}</p>
       </header>
 
-      <div className="level-paper" style={{ width: size, height: size }}>
-        <PracticeGrid />
-        <div ref={writerRef} className="level-writer" aria-label={`The character ${level.hanzi}`} role="img" />
-        {failed && <div className="level-fallback-char">{level.hanzi}</div>}
+      <span className="poster-rule pm-rule" aria-hidden="true" />
+
+      <div className="pm-square">
+        <i className="poster-cross pm-x pm-x-tl" aria-hidden="true" />
+        <i className="poster-cross pm-x pm-x-tr" aria-hidden="true" />
+        <i className="poster-cross pm-x pm-x-bl" aria-hidden="true" />
+        <i className="poster-cross pm-x pm-x-br" aria-hidden="true" />
+        <div className="level-paper" style={{ width: size, height: size }}>
+          <PracticeGrid />
+          <div ref={writerRef} className="level-writer" aria-label={`The character ${level.hanzi}`} role="img" />
+          {failed && <div className="level-fallback-char">{level.hanzi}</div>}
+        </div>
       </div>
 
+      <span className="poster-rule pm-rule" aria-hidden="true" />
+
       <div className={`level-reveal${revealed ? ' is-shown' : ''}`}>
-        <p className="level-pinyin">{level.pinyin}</p>
-        <p className="level-meaning">“{level.meaning}”</p>
-        <ToneContour tone={level.tone} playKey={playKey} />
+        <div className="pm-readout">
+          <div className="pm-readout-main">
+            <span className="poster-label poster-label--red">{TONE_BADGE[level.tone]}</span>
+            <p className="level-pinyin">{level.pinyin}</p>
+            <p className="level-meaning">“{level.meaning}”</p>
+          </div>
+          <ToneContour tone={level.tone} playKey={playKey} />
+        </div>
+        <span className="poster-rule pm-rule--inner" aria-hidden="true" />
         <p className="level-mnemonic">{level.mnemonic}</p>
         <div className="level-actions">
           <SoundButton onClick={() => void say()} />
-          <button type="button" className="ink-btn ink-btn--seal" onClick={onNext}>
-            Write it →
+          <button type="button" className="ink-btn ink-btn--seal poster-btn pm-btn-next" onClick={onNext}>
+            <span>Write it →</span>
           </button>
         </div>
       </div>

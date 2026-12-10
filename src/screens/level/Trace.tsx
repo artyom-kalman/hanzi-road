@@ -2,6 +2,7 @@ import HanziWriter from 'hanzi-writer'
 import { useEffect, useRef, useState } from 'react'
 import type { Level } from '../../game/types'
 import { playSfx, speak } from '../../lib/audio'
+import { createBrushFx } from './brushFx'
 import Scroll from './Scroll'
 import { cssVar, PracticeGrid, SoundButton, writerSize } from './shared'
 
@@ -9,6 +10,9 @@ type Status = 'loading' | 'ready' | 'done' | 'failed'
 
 export default function Trace({ level, onDone }: { level: Level; onDone(mistakes: number): void }) {
   const writerRef = useRef<HTMLDivElement>(null)
+  const paperRef = useRef<HTMLDivElement>(null)
+  const inkRef = useRef<HTMLCanvasElement>(null)
+  const fxRef = useRef<HTMLDivElement>(null)
   const [size] = useState(() => writerSize(320))
   const [status, setStatus] = useState<Status>('loading')
   const [mistakes, setMistakes] = useState(0)
@@ -22,6 +26,10 @@ export default function Trace({ level, onDone }: { level: Level; onDone(mistakes
     el.innerHTML = ''
     let alive = true
     const timers: number[] = []
+    const fx =
+      paperRef.current && inkRef.current && fxRef.current
+        ? createBrushFx(paperRef.current, inkRef.current, fxRef.current, size)
+        : null
     const writer = HanziWriter.create(el, level.hanzi, {
       width: size,
       height: size,
@@ -31,8 +39,9 @@ export default function Trace({ level, onDone }: { level: Level; onDone(mistakes
       strokeColor: cssVar('--ink', '#1c1814'),
       outlineColor: cssVar('--ink-wash-strong', 'rgba(28, 24, 20, 0.16)'),
       highlightColor: cssVar('--seal', '#b3261e'),
-      drawingColor: cssVar('--ink', '#1c1814'),
-      drawingWidth: 14,
+      // The visible line is the brush canvas (brushFx); keep hanzi-writer's own line faint.
+      drawingColor: 'rgba(28, 24, 20, 0.12)',
+      drawingWidth: 6,
       onLoadCharDataError: () => {
         if (alive) setStatus('failed')
       },
@@ -48,12 +57,14 @@ export default function Trace({ level, onDone }: { level: Level; onDone(mistakes
       onCorrectStroke: (s) => {
         if (!alive) return
         playSfx('stroke')
+        fx?.strokeLanded()
         setStrokeMisses(0)
         setProgress({ done: s.strokeNum + 1, total: s.strokeNum + 1 + s.strokesRemaining })
       },
       onMistake: (s) => {
         if (!alive) return
         playSfx('wrong')
+        fx?.mistake()
         mistakesRef.current = s.totalMistakes
         setMistakes(s.totalMistakes)
         setStrokeMisses(s.mistakesOnStroke)
@@ -64,6 +75,7 @@ export default function Trace({ level, onDone }: { level: Level; onDone(mistakes
         setMistakes(summary.totalMistakes)
         setStatus('done')
         playSfx('characterComplete')
+        fx?.complete()
         timers.push(window.setTimeout(() => alive && void speak(level, 'char'), 1900))
       },
     })
@@ -71,6 +83,7 @@ export default function Trace({ level, onDone }: { level: Level; onDone(mistakes
     timers.push(window.setTimeout(() => alive && setStatus((s) => (s === 'loading' ? 'failed' : s)), 9000))
     return () => {
       alive = false
+      fx?.destroy()
       timers.forEach((t) => window.clearTimeout(t))
       try {
         writer.cancelQuiz()
@@ -93,9 +106,11 @@ export default function Trace({ level, onDone }: { level: Level; onDone(mistakes
       </p>
 
       <Scroll done={progress?.done ?? 0} total={progress?.total ?? 4} complete={status === 'done'}>
-        <div className={`level-paper level-paper-trace${status === 'done' ? ' is-done' : ''}`} style={{ width: size, height: size }}>
+        <div ref={paperRef} className={`level-paper level-paper-trace${status === 'done' ? ' is-done' : ''}`} style={{ width: size, height: size }}>
           <PracticeGrid />
           <div ref={writerRef} className="level-writer" />
+          <canvas ref={inkRef} className="level-ink" aria-hidden="true" />
+          <div ref={fxRef} className="level-inkfx" aria-hidden="true" />
           {status === 'failed' && <div className="level-fallback-char level-fallback-ghost">{level.hanzi}</div>}
         </div>
       </Scroll>

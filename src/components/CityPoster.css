@@ -44,8 +44,10 @@
 }
 .pc-piclab {
   z-index: 1;
-  left: calc(43cqw + 14px);
-  bottom: 14px;
+  left: 43cqw;
+  bottom: 0;
+  padding: 5px 12px;
+  background: var(--p-ink);
 }
 
 .pc-info {
@@ -113,15 +115,18 @@
     font-size: 15px;
   }
   .pc-arch {
-    right: 5cqw;
-    top: 14px;
+    right: 0;
+    width: 20cqw;
+    top: auto;
+    bottom: 208px;
     transform: none;
     padding: 0;
-    text-align: right;
+    text-align: center;
+    letter-spacing: 0.2em;
   }
   .pc-piclab {
-    left: 14px;
-    bottom: 208px;
+    left: 0;
+    bottom: 196px;
   }
   .pc-info {
     left: 5cqw;

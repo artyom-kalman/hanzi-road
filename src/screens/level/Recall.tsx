@@ -30,7 +30,9 @@ function buildQuestions(level: Level, levels: Level[]): Question[] {
   const pool: Card[] = []
   const seen = new Set([level.hanzi])
   const seenMeaning = new Set([level.meaning.toLowerCase()])
-  for (const c of [...shuffle(levels), ...shuffle(FILLER)]) {
+  // Distractors come from the game's own characters; the filler list is only a safety net.
+  const candidates = levels.length >= 4 ? shuffle(levels) : [...shuffle(levels), ...shuffle(FILLER)]
+  for (const c of candidates) {
     if (seen.has(c.hanzi) || seenMeaning.has(c.meaning.toLowerCase())) continue
     seen.add(c.hanzi)
     seenMeaning.add(c.meaning.toLowerCase())

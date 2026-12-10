@@ -47,6 +47,16 @@ const CITY_SCENES: Record<string, SceneSpec> = {
   xiamen: { ...HARBOUR, sky: ['#dcebe8', '#f1eddc'], far: '#a9cbc6', mid: '#5aa39c', boats: 2, lanterns: 3, birds: true },
   guangzhou: { ...HARBOUR, sky: ['#f2d9bd', '#f5e6d0'], mid: '#7a98a0', sun: { x: 90, y: 70, fill: '#f0b27a' }, boats: 2, lanterns: 6 },
   haikou: { ...HARBOUR, sky: ['#d8e8ee', '#f0ecdc'], mid: '#4f9aa8', boats: 3, lanterns: 2 },
+  // Silk Road: plateau edge, then desert rock under a hot sun.
+  xining: { ...KARST, sky: ['#dfe6e4', '#f1ecd8'], far: '#c0c9bd', mid: '#7f9488', near: '#3d5148', tiers: 2 },
+  dunhuang: { ...PILLARS, sky: ['#f4dfb6', '#f6ead2'], far: '#e0c79c', mid: '#c19a66', near: '#7a5a3c', sun: { x: 110, y: 60, fill: '#f3c27a' } },
+  turpan: { ...PILLARS, sky: ['#f3cfa8', '#f6e4cc'], far: '#dfae88', mid: '#c0623c', near: '#6e2f20', sun: { x: 90, y: 70, fill: '#e9683c' } },
+  kashgar: { ...PILLARS, sky: ['#efdcb8', '#f4e8d2'], far: '#d8c09a', mid: '#a9825a', near: '#5c4332', birds: true },
+  // Road of Ice and Snow: a cold harbour, then pale northern halls and woods.
+  qingdao: { ...HARBOUR, sky: ['#d6e6ec', '#eef0e2'], far: '#a9c4cc', mid: '#5b93a6', boats: 3, lanterns: 2, birds: true },
+  jilin: { ...KARST, sky: ['#dfe7ee', '#f2f2ec'], far: '#c6d2dc', mid: '#8ea2b4', near: '#45586c', tiers: 3 },
+  harbin: { ...PALACE, sky: ['#cfdbe6', '#eef0ee'], far: '#dfe8ee' },
+  heihe: { ...KARST, sky: ['#cdd8e4', '#ecefee'], far: '#b6c4d4', mid: '#6f86a0', near: '#2a3f58', tiers: 2 },
 }
 
 export function sceneTypeFor(cityId: string): SceneType {
