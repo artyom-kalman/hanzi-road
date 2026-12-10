@@ -39,13 +39,17 @@ export function Warrior({ size = 120, pose = 'stand', flip = false, className, t
         </g>
 
         {/* legs */}
-        <g className="pw-leg pw-leg-b" transform={strike ? 'rotate(22 51 126)' : undefined}>
-          <rect x="44" y="126" width="14" height="56" fill="#2b2620" />
-          <path d="M42 178 H64 V190 H42 Z" fill={INK} />
+        <g transform={strike ? 'rotate(24 51 126)' : undefined}>
+          <g className="pw-leg pw-leg-b">
+            <rect x="44" y="126" width="14" height="56" fill="#2b2620" />
+            <path d="M42 178 H64 V190 H42 Z" fill={INK} />
+          </g>
         </g>
-        <g className="pw-leg pw-leg-a" transform={strike ? 'rotate(-24 70 126)' : undefined}>
-          <rect x="63" y="126" width="14" height="56" fill="#2b2620" />
-          <path d="M61 178 H84 V190 H61 Z" fill={INK} />
+        <g transform={strike ? 'rotate(-30 70 126)' : undefined}>
+          <g className="pw-leg pw-leg-a">
+            <rect x="63" y="126" width="14" height="56" fill="#2b2620" />
+            <path d="M61 178 H84 V190 H61 Z" fill={INK} />
+          </g>
         </g>
 
         <g className="pw-upper">

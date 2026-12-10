@@ -1,0 +1,65 @@
+.orn {
+  display: inline-block;
+  flex: none;
+  pointer-events: none;
+  user-select: none;
+  vertical-align: middle;
+}
+.orn--flip {
+  transform: scaleX(-1);
+}
+
+/* Arrive step: clouds flank the stars, the medallion sits on the page corner. */
+.level-arrive .level-stars,
+.level-arrive .level-arrive-page {
+  position: relative;
+}
+.orn-arrive-cloud {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 14px);
+  transform: translateY(-50%);
+}
+.orn-arrive-cloud.orn--flip {
+  right: auto;
+  left: calc(100% + 14px);
+  transform: translateY(-50%) scaleX(-1);
+}
+.orn-arrive-seal {
+  position: absolute;
+  top: -44px;
+  right: -8px;
+  transform: rotate(10deg);
+}
+@media (max-width: 420px) {
+  .orn-arrive-cloud {
+    display: none;
+  }
+  .orn-arrive-seal {
+    width: 60px;
+    height: 60px;
+    top: -34px;
+    right: 0;
+  }
+}
+
+/* Hall of Warriors panel header. */
+.orn-how-tiger {
+  margin: -6px -2px -4px -6px;
+}
+.orn-how-cloud {
+  margin-left: -4px;
+}
+
+/* City poster. */
+.pc-pic svg.orn-pc-cloud {
+  position: absolute;
+  inset: 5% 5% auto auto;
+  width: 26%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  --orn-cut: var(--p-blue-700, #1d417c);
+}
+.orn-pc-mark {
+  margin: -3px 6px 0 0;
+}

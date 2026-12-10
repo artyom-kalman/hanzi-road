@@ -1,5 +1,27 @@
 import { memo } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
+import { playSfx } from '../lib/audio'
+
+// Playback rates of the bell clip: a pentatonic scale over two octaves, one note per lantern.
+const BELL_RATES = [1, 1.122, 1.26, 1.498, 1.682, 2, 2.244, 2.52, 2.996, 3.364]
+const lastRung = new WeakMap<Element, number>()
+
+// Swing the touched lantern (a damped pendulum, restarted each time) and ring its note.
+function ring(e: ReactPointerEvent<HTMLDivElement>, index: number) {
+  try {
+    if (e.type === 'pointerenter' && e.pointerType !== 'mouse') return
+    const el = e.currentTarget
+    const now = performance.now()
+    if (now - (lastRung.get(el) ?? 0) < 220) return
+    lastRung.set(el, now)
+    el.classList.remove('lantern-swing--rung')
+    void el.offsetWidth
+    el.classList.add('lantern-swing--rung')
+    playSfx('bell', BELL_RATES[index % BELL_RATES.length])
+  } catch {
+    // decoration only
+  }
+}
 
 // A string of red paper lanterns hanging from a sagging cord. Decorative only:
 // pointer-events are off and only transform / opacity are animated.
@@ -78,7 +100,14 @@ function Lanterns({ variant = 'title', count = 9, lightUp = false }: Props) {
         } as CSSProperties
         return (
           <div key={i} className="lantern" style={style}>
-            <div className="lantern-swing">
+            <div
+              className="lantern-swing"
+              onPointerDown={(e) => ring(e, i)}
+              onPointerEnter={(e) => ring(e, i)}
+              onAnimationEnd={(e) => {
+                if (e.animationName === 'lantern-ring') e.currentTarget.classList.remove('lantern-swing--rung')
+              }}
+            >
               <div className="lantern-cord" />
               <div className="lantern-glow" />
               <LanternSvg />
