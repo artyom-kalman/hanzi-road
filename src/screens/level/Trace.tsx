@@ -2,6 +2,7 @@ import HanziWriter from 'hanzi-writer'
 import { useEffect, useRef, useState } from 'react'
 import type { Level } from '../../game/types'
 import { playSfx, speak } from '../../lib/audio'
+import Scroll from './Scroll'
 import { cssVar, PracticeGrid, SoundButton, writerSize } from './shared'
 
 type Status = 'loading' | 'ready' | 'done' | 'failed'
@@ -62,8 +63,8 @@ export default function Trace({ level, onDone }: { level: Level; onDone(mistakes
         mistakesRef.current = summary.totalMistakes
         setMistakes(summary.totalMistakes)
         setStatus('done')
-        playSfx('correct')
-        timers.push(window.setTimeout(() => alive && void speak(level, 'char'), 450))
+        playSfx('characterComplete')
+        timers.push(window.setTimeout(() => alive && void speak(level, 'char'), 1900))
       },
     })
     // If the stroke data never arrives (offline, blocked CDN), offer the fallback.
@@ -91,11 +92,13 @@ export default function Trace({ level, onDone }: { level: Level; onDone(mistakes
         {status === 'failed' && 'The stroke guide could not be loaded.'}
       </p>
 
-      <div className={`level-paper level-paper-trace${status === 'done' ? ' is-done' : ''}`} style={{ width: size, height: size }}>
-        <PracticeGrid />
-        <div ref={writerRef} className="level-writer" />
-        {status === 'failed' && <div className="level-fallback-char level-fallback-ghost">{level.hanzi}</div>}
-      </div>
+      <Scroll done={progress?.done ?? 0} total={progress?.total ?? 4} complete={status === 'done'}>
+        <div className={`level-paper level-paper-trace${status === 'done' ? ' is-done' : ''}`} style={{ width: size, height: size }}>
+          <PracticeGrid />
+          <div ref={writerRef} className="level-writer" />
+          {status === 'failed' && <div className="level-fallback-char level-fallback-ghost">{level.hanzi}</div>}
+        </div>
+      </Scroll>
 
       <div className="level-trace-meta">
         {progress && (
@@ -109,7 +112,7 @@ export default function Trace({ level, onDone }: { level: Level; onDone(mistakes
       <div className="level-actions">
         <SoundButton onClick={() => void speak(level, 'char')} label="Hear it" />
         {status === 'done' ? (
-          <button type="button" className="level-btn level-btn-primary" onClick={() => onDone(mistakesRef.current)}>
+          <button type="button" className="ink-btn ink-btn--seal" onClick={() => onDone(mistakesRef.current)}>
             Remember it →
           </button>
         ) : (

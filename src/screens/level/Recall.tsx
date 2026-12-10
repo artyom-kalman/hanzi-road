@@ -123,7 +123,7 @@ export default function Recall({ level, levels, onDone }: { level: Level; levels
             <p className={picked === level.hanzi ? 'level-feedback-good' : 'level-feedback-bad'}>
               {picked === level.hanzi ? '对! Correct.' : `Not quite: ${level.hanzi} (${level.pinyin}) means “${level.meaning}”.`}
             </p>
-            <button type="button" className="level-btn level-btn-primary" onClick={next}>
+            <button type="button" className="ink-btn ink-btn--seal" onClick={next}>
               {index + 1 >= questions.length ? 'Arrive →' : 'Next →'}
             </button>
           </>

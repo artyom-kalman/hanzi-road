@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { City, Level } from '../../game/types'
 import { playSfx, speak } from '../../lib/audio'
+import CityScene from './Scene'
 import { prefersReducedMotion, SoundButton } from './shared'
 
 interface Props {
@@ -29,7 +30,11 @@ export default function Arrive({ level, city, stars, saving, onContinue, onAgain
 
   return (
     <section className="level-step level-arrive">
-      <h2 className="level-step-title">Arrived in {city?.name ?? level.cityId}</h2>
+      <header className="level-scenecard level-scenecard--arrive">
+        <CityScene cityId={level.cityId} />
+        <p className="level-kicker">The road brought you to</p>
+        <h2 className="level-step-title">Arrived in {city?.name ?? level.cityId}</h2>
+      </header>
 
       <div className="level-stars" aria-label={`${stars} of 3 stars`}>
         {[1, 2, 3].map((n) => (
@@ -56,10 +61,10 @@ export default function Arrive({ level, city, stars, saving, onContinue, onAgain
       {city?.fact && <p className="level-fact">{city.fact}</p>}
 
       <div className="level-actions">
-        <button type="button" className="level-btn level-btn-quiet" onClick={onAgain}>
+        <button type="button" className="ink-btn ink-btn--ghost" onClick={onAgain}>
           Practice again
         </button>
-        <button type="button" className="level-btn level-btn-primary" onClick={onContinue} disabled={saving}>
+        <button type="button" className="ink-btn ink-btn--seal" onClick={onContinue} disabled={saving}>
           {saving ? 'Sealing…' : 'Continue the journey →'}
         </button>
       </div>

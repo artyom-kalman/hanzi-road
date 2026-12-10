@@ -2,6 +2,7 @@ import HanziWriter from 'hanzi-writer'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { City, Level } from '../../game/types'
 import { speak } from '../../lib/audio'
+import CityScene from './Scene'
 import { cssVar, PracticeGrid, prefersReducedMotion, SoundButton, ToneContour, writerSize } from './shared'
 
 export default function Meet({ level, city, onNext }: { level: Level; city: City | undefined; onNext(): void }) {
@@ -63,7 +64,8 @@ export default function Meet({ level, city, onNext }: { level: Level; city: City
 
   return (
     <section className="level-step level-meet">
-      <header className="level-titlecard">
+      <header className="level-titlecard level-scenecard">
+        <CityScene cityId={level.cityId} />
         <p className="level-kicker">You arrive in</p>
         <h1 className="level-city">
           <span className="level-city-zh">{city?.nameZh ?? ''}</span>
@@ -85,7 +87,7 @@ export default function Meet({ level, city, onNext }: { level: Level; city: City
         <p className="level-mnemonic">{level.mnemonic}</p>
         <div className="level-actions">
           <SoundButton onClick={() => void say()} />
-          <button type="button" className="level-btn level-btn-primary" onClick={onNext}>
+          <button type="button" className="ink-btn ink-btn--seal" onClick={onNext}>
             Write it →
           </button>
         </div>

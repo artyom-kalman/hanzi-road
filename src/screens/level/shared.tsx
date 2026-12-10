@@ -11,7 +11,16 @@ export function prefersReducedMotion(): boolean {
 export function cssVar(name: string, fallback: string): string {
   try {
     const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-    return v || fallback
+    // hanzi-writer only parses #rgb, #rrggbb, rgb() and rgba(). The production CSS minifier
+    // rewrites rgba() tokens as 8-digit hex, so convert those and reject anything else.
+    const hexAlpha = /^#([0-9a-f]{8}|[0-9a-f]{4})$/i.exec(v)
+    if (hexAlpha) {
+      const h = hexAlpha[1].length === 4 ? hexAlpha[1].replace(/./g, '$&$&') : hexAlpha[1]
+      const n = (i: number) => parseInt(h.slice(i, i + 2), 16)
+      return `rgba(${n(0)}, ${n(2)}, ${n(4)}, ${+(n(6) / 255).toFixed(3)})`
+    }
+    if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v) || /^rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*(,\s*[\d.]+\s*)?\)$/i.test(v)) return v
+    return fallback
   } catch {
     return fallback
   }
@@ -99,7 +108,7 @@ export function ToneContour({ tone, playKey, duration = 900 }: { tone: Tone; pla
 
 export function SoundButton({ onClick, label = 'Hear it again' }: { onClick(): void; label?: string }) {
   return (
-    <button type="button" className="level-btn level-btn-sound" onClick={onClick}>
+    <button type="button" className="ink-btn ink-btn--ghost level-btn-sound" onClick={onClick}>
       <span aria-hidden="true">🔊</span> {label}
     </button>
   )

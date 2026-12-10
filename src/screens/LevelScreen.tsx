@@ -17,6 +17,17 @@ const STEPS: { id: Step; zh: string; en: string }[] = [
   { id: 'arrive', zh: '到', en: 'Arrive' },
 ]
 
+// Preview aid: `&step=trace` (or recall, arrive) opens the level on that step.
+function initialStep(): Step {
+  try {
+    const s = new URLSearchParams(window.location.search).get('step')
+    if (s === 'trace' || s === 'recall' || s === 'arrive') return s
+  } catch {
+    // ignore
+  }
+  return 'meet'
+}
+
 function scoreStars(traceMistakes: number, recallCorrect: number): 1 | 2 | 3 {
   if (traceMistakes <= 1 && recallCorrect === 3) return 3
   if (traceMistakes <= 4 && recallCorrect >= 2) return 2
@@ -28,7 +39,7 @@ export default function LevelScreen({ content, levelId, navigate, onProgress }: 
   const city = level ? content.cities.find((c) => c.id === level.cityId) : undefined
 
   const [run, setRun] = useState(0)
-  const [step, setStep] = useState<Step>('meet')
+  const [step, setStep] = useState<Step>(initialStep)
   const [traceMistakes, setTraceMistakes] = useState(0)
   const [stars, setStars] = useState<1 | 2 | 3>(1)
   const [saving, setSaving] = useState(false)
@@ -63,9 +74,9 @@ export default function LevelScreen({ content, levelId, navigate, onProgress }: 
 
   if (!level) {
     return (
-      <main className="level-screen">
+      <main className="level-screen ink-paper">
         <p className="level-step-title">This road leads nowhere.</p>
-        <button type="button" className="level-btn level-btn-primary" onClick={() => navigate({ name: 'map' })}>
+        <button type="button" className="ink-btn ink-btn--seal" onClick={() => navigate({ name: 'map' })}>
           Back to the map
         </button>
       </main>
@@ -75,9 +86,9 @@ export default function LevelScreen({ content, levelId, navigate, onProgress }: 
   const stepIndex = STEPS.findIndex((s) => s.id === step)
 
   return (
-    <main className="level-screen" onPointerDown={unlockAudio}>
+    <main className="level-screen ink-paper" onPointerDown={unlockAudio}>
       <nav className="level-topbar">
-        <button type="button" className="level-btn level-btn-quiet level-back" onClick={toMap}>
+        <button type="button" className="ink-btn ink-btn--ghost ink-btn--sm level-back" onClick={toMap}>
           ← Map
         </button>
         <ol className="level-steps" aria-label="Progress">
@@ -94,7 +105,7 @@ export default function LevelScreen({ content, levelId, navigate, onProgress }: 
         </ol>
         <button
           type="button"
-          className="level-btn level-btn-quiet level-mute"
+          className="ink-btn ink-btn--ghost ink-btn--sm level-mute"
           aria-pressed={muted}
           aria-label={muted ? 'Unmute' : 'Mute'}
           onClick={() => {

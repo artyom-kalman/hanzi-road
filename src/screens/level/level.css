@@ -619,3 +619,316 @@
     transform: rotate(-6deg);
   }
 }
+
+/* ------------------------------------------------------------------
+   Painted world: handscroll (Trace), city scenes (Meet, Arrive) and the
+   shared vermilion / teal / deep blue palette.
+   ------------------------------------------------------------------ */
+.level-screen {
+  --lv-verm: #c8492b;
+  --lv-teal: #3d8c82;
+  --lv-blue: #24507a;
+  --lv-cream: #f6ecd4;
+  --lv-brocade: repeating-linear-gradient(45deg, transparent 0 5px, rgba(246, 236, 212, 0.55) 5px 6px, transparent 6px 11px),
+    repeating-linear-gradient(-45deg, transparent 0 5px, rgba(246, 236, 212, 0.55) 5px 6px, transparent 6px 11px),
+    repeating-linear-gradient(90deg, var(--lv-blue) 0 44px, var(--lv-teal) 44px 66px, var(--lv-blue) 66px 110px, var(--lv-verm) 110px 132px);
+}
+
+/* City scene card */
+.level-scenecard {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  aspect-ratio: 2.2 / 1;
+  max-height: 250px;
+  padding: 14px 16px;
+  overflow: hidden;
+  text-align: left;
+  border-radius: 3px;
+  border-top: 5px solid var(--lv-blue);
+  border-bottom: 5px solid var(--lv-verm);
+  box-shadow: var(--shadow-md, 0 8px 20px rgba(60, 40, 15, 0.12));
+  background: var(--lv-cream);
+}
+
+.level-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.level-scenecard > :not(.level-scene) {
+  position: relative;
+  text-shadow: 0 0 6px var(--lv-cream), 0 0 2px var(--lv-cream), 0 0 12px var(--lv-cream);
+}
+
+.level-scenecard .level-kicker {
+  color: var(--ink, #1c1814);
+  opacity: 0.8;
+}
+
+.level-scenecard .level-city {
+  justify-content: flex-start;
+  gap: 4px 10px;
+  max-width: 64%;
+}
+
+.level-scenecard .level-city-zh {
+  color: var(--seal-deep, #8c1a14);
+}
+
+.level-scenecard .level-city-pinyin {
+  color: var(--ink, #1c1814);
+}
+
+.level-scenecard .level-step-title {
+  display: inline-block;
+  max-width: 62%;
+  background-position: left bottom;
+  background-size: 100% 6px;
+}
+
+.level-scenecard--arrive {
+  aspect-ratio: 2.6 / 1;
+  animation: level-fade-in 0.9s ease both;
+}
+
+/* Handscroll */
+.level-scroll {
+  --lv-rollw: 18px;
+  position: relative;
+  width: max-content;
+  max-width: 100%;
+  margin: 10px 0 12px;
+}
+
+.level-scroll-window {
+  overflow: hidden;
+  border-radius: 2px;
+  box-shadow: var(--shadow-md, 0 8px 20px rgba(60, 40, 15, 0.12));
+  animation: level-unroll-window 0.9s var(--ease-brush, ease-out) both;
+}
+
+.level-scroll-sheet {
+  background: var(--paper-grain, none), var(--lv-cream);
+  animation: level-unroll-sheet 0.9s var(--ease-brush, ease-out) both;
+}
+
+.level-scroll-brocade {
+  height: 11px;
+  background: var(--lv-brocade);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+}
+
+.level-scroll-road {
+  position: relative;
+  height: 52px;
+  overflow: hidden;
+}
+
+.level-scroll-hills {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.level-scroll-gate {
+  position: absolute;
+  right: 22px;
+  bottom: 1px;
+  width: 34px;
+  height: 38px;
+}
+
+.level-scroll-lamp {
+  opacity: 0.25;
+  transition: opacity 0.6s;
+}
+
+.level-scroll.is-complete .level-scroll-lamp {
+  opacity: 1;
+}
+
+.level-scroll-walkers {
+  position: absolute;
+  left: 26px;
+  right: 76px;
+  bottom: 1px;
+  height: 30px;
+  transform: translateX(calc(var(--lv-p, 0) * 100%));
+  transition: transform 0.8s var(--ease-ink, ease-in-out);
+}
+
+.level-scroll-walker {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  line-height: 0;
+  opacity: 0;
+  transform: translateX(-10px);
+  transition: opacity 0.5s 0.2s, transform 0.5s 0.2s;
+}
+
+.level-scroll-walker.is-lead,
+.level-scroll-walker.is-here {
+  opacity: 1;
+  transform: none;
+}
+
+.level-scroll-field {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 0 22px;
+}
+
+.level-scroll-field .level-paper {
+  box-shadow: 0 0 0 1px rgba(91, 58, 36, 0.25);
+}
+
+.level-scroll-side {
+  display: none;
+  width: 110px;
+  flex: none;
+}
+
+.level-scroll-foot {
+  height: 18px;
+  background: repeating-radial-gradient(circle at 12px 26px, transparent 0 9px, rgba(36, 80, 122, 0.22) 9px 10px, transparent 10px 14px) 0 0 / 24px 18px;
+  opacity: 0.8;
+}
+
+.level-scroll-roll {
+  position: absolute;
+  top: -9px;
+  bottom: -9px;
+  width: var(--lv-rollw);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  border-radius: 9px;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.28), rgba(255, 255, 255, 0.3) 40%, rgba(0, 0, 0, 0.32)),
+    linear-gradient(180deg, var(--lv-blue) 0 12%, var(--lv-verm) 12% 16%, var(--lv-cream) 16% 84%, var(--lv-verm) 84% 88%, var(--lv-teal) 88%);
+  box-shadow: 2px 3px 6px rgba(60, 40, 15, 0.3);
+  pointer-events: none;
+}
+
+.level-scroll-roll.is-left {
+  left: -5px;
+}
+
+.level-scroll-roll.is-right {
+  right: -5px;
+}
+
+.level-scroll-spiral {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  margin: -8px 0;
+}
+
+.level-scroll-rail {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: level-unroll-rail 0.9s var(--ease-brush, ease-out) both;
+}
+
+@media (min-width: 640px) {
+  .level-scroll-side {
+    display: block;
+  }
+}
+
+@keyframes level-unroll-window {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes level-unroll-sheet {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes level-unroll-rail {
+  from {
+    transform: translateX(calc(-100% + 18px));
+  }
+}
+
+/* Recall and Arrive in the same palette */
+.level-prompt {
+  width: 100%;
+  max-width: 380px;
+  box-sizing: border-box;
+  padding: 10px 16px;
+  background: var(--paper-grain, none), var(--lv-cream);
+  border-top: 6px solid var(--lv-blue);
+  border-bottom: 6px solid var(--lv-verm);
+  border-image: var(--lv-brocade) 6;
+  border-left: 0;
+  border-right: 0;
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(60, 40, 15, 0.14));
+}
+
+.level-option {
+  background: var(--lv-cream);
+  border-color: color-mix(in srgb, var(--lv-blue) 45%, transparent);
+  border-bottom-width: 3px;
+}
+
+.level-option:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--lv-teal) 14%, var(--lv-cream));
+}
+
+.level-option.is-right {
+  background: color-mix(in srgb, var(--lv-teal) 26%, var(--lv-cream));
+  border-color: var(--lv-teal);
+}
+
+.level-option.is-wrong {
+  background: color-mix(in srgb, var(--lv-verm) 22%, var(--lv-cream));
+  border-color: var(--lv-verm);
+}
+
+.level-feedback-good {
+  color: var(--jade-deep, #2c5c4d);
+}
+
+.level-arrive-page {
+  width: 100%;
+  max-width: 440px;
+  box-sizing: border-box;
+  background: var(--paper-grain, none), var(--lv-cream);
+  border-top: 6px solid var(--lv-blue);
+  border-bottom: 6px solid var(--lv-verm);
+  border-image: var(--lv-brocade) 6;
+  border-left: 0;
+  border-right: 0;
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(60, 40, 15, 0.14));
+}
+
+.level-fact {
+  border-color: color-mix(in srgb, var(--lv-teal) 55%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .level-scroll-window,
+  .level-scroll-sheet,
+  .level-scroll-rail,
+  .level-scenecard--arrive {
+    animation: none;
+  }
+  .level-scroll-walkers,
+  .level-scroll-walker,
+  .level-scroll-lamp {
+    transition: none;
+  }
+}
