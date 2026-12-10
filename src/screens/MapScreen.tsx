@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { GameContent, MapPresence, Progress, Route, ScreenProps, Traveler } from '../game/types'
 import { api } from '../lib/api'
 import { isMuted, playSfx, setMuted, setMusic, unlockAudio } from '../lib/audio'
+import { narrate } from '../lib/narrator'
 import Lanterns from '../components/Lanterns'
 import Backdrop, { BackdropOrnaments } from './map/Backdrop'
 import { buildModel, chainPath, findWalk, lockedReason, MAP_H, MAP_W, nodeState, routeOpen, type MapModel, type MapNode, type Pt } from './map/geo'
@@ -437,6 +438,7 @@ export default function MapScreen({ content, progress, player, navigate, onProgr
   const showFork = !!forkBranches && !forkDismissed && !walking
   useEffect(() => {
     if (showFork) playSfx('horn')
+    if (showFork) narrate('fork', { delayMs: 700 })
   }, [showFork])
 
   return (
@@ -664,9 +666,19 @@ export default function MapScreen({ content, progress, player, navigate, onProgr
       )}
 
       {!card && !showFork && (
-        <div className="map-legend" aria-hidden="true">
-          Tap a glowing city to travel · drag to look around
-        </div>
+        (() => {
+          const first = Object.keys(progress.levels).length === 0 ? content.levels.find((l) => l.id === content.routes.find((r) => r.id === content.startRouteId)?.levelIds[0]) : undefined
+          const firstCity = first && content.cities.find((c) => c.id === first.cityId)
+          return first && firstCity ? (
+            <div className="map-legend map-legend--start" aria-hidden="true">
+              Start here: tap {firstCity.name} <b>{first.hanzi}</b>
+            </div>
+          ) : (
+            <div className="map-legend" aria-hidden="true">
+              Tap a glowing city to travel · drag to look around
+            </div>
+          )
+        })()
       )}
 
       {!card && !showFork && !hallOpen && (

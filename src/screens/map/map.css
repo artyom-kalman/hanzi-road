@@ -974,3 +974,7 @@
   .dsp-rows > div { padding: 4px 0; }
   .map-card-wrap { padding-bottom: 14px; }
 }
+
+/* First-time callout: names the first city, stays on screen. */
+.map-legend.map-legend--start { animation: none; padding: 10px 16px; background: #b3211a; color: #f7f1e2; border: 2px solid #17130f; border-radius: 0; box-shadow: 5px 5px 0 #17130f; font-size: 13px; font-weight: 900; letter-spacing: 0.2em; text-transform: uppercase; }
+.map-legend.map-legend--start b { font-family: 'Noto Serif SC', 'Songti SC', serif; font-size: 20px; letter-spacing: 0; margin-left: 4px; vertical-align: -2px; }
