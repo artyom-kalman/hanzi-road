@@ -53,6 +53,9 @@ export function createBrushFx(paper: HTMLElement, canvas: HTMLCanvasElement, lay
   let startT = 0
   let strokeSpeed = 0.5 // 0..1, of the stroke just drawn
   let stillTimer = 0
+  // Dry-brush hairs: fixed per stroke, so the streaks run along the line instead of flickering.
+  let hairs: { off: number; freq: number; phase: number; cut: number }[] = []
+  let stains: HTMLElement[] = []
   const animations = new Set<Animation>()
   const timers = new Set<number>()
 
@@ -95,7 +98,16 @@ export function createBrushFx(paper: HTMLElement, canvas: HTMLCanvasElement, lay
     width = 3 * unit // tapered entry: the tip touches first
     canvas.classList.remove('is-fading')
     clearCanvas()
-    dab(lastX, lastY, width / 2)
+    hairs = Array.from({ length: 7 }, (_, i) => ({
+      off: -1 + (i / 6) * 2 + (Math.random() - 0.5) * 0.18,
+      freq: 0.05 + Math.random() * 0.09,
+      phase: Math.random() * 6.28,
+      cut: 0.15 + Math.random() * 0.7,
+    }))
+    // The brush lands heavy: a lopsided blot before the line starts.
+    dab(lastX, lastY, 5.2 * unit)
+    dab(lastX + 2.6 * unit, lastY + 1.8 * unit, 3.4 * unit)
+    dab(lastX - 1.4 * unit, lastY + 3 * unit, 2.2 * unit)
     brushDown()
   }
 
@@ -115,9 +127,29 @@ export function createBrushFx(paper: HTMLElement, canvas: HTMLCanvasElement, lay
     const from = width
     const to = width + (target - width) * 0.3
     const steps = Math.max(1, Math.ceil(dist / Math.max(1, to * 0.22)))
+    // Past a certain speed the brush runs dry: the band breaks into parallel hairs with gaps.
+    const dry = travelled > 20 * unit ? Math.max(0, (v - 0.45) / 0.55) : 0
+    const nx = -dy / dist
+    const ny = dx / dist
     for (let i = 1; i <= steps; i++) {
       const k = i / steps
-      dab(lastX + dx * k, lastY + dy * k, (from + (to - from) * k) / 2)
+      const px = lastX + dx * k
+      const py = lastY + dy * k
+      const r = (from + (to - from) * k) / 2
+      if (dry <= 0 || !g) {
+        dab(px, py, r)
+        continue
+      }
+      const along = travelled + dist * k
+      const hr = Math.max(0.5, r * 0.17)
+      const spread = r * 1.25
+      for (const h of hairs) {
+        if (Math.sin(along * h.freq + h.phase) * 0.5 + 0.5 < dry * h.cut) continue
+        g.globalAlpha = 0.86
+        g.beginPath()
+        g.arc(px + nx * h.off * spread, py + ny * h.off * spread, hr, 0, Math.PI * 2)
+        g.fill()
+      }
     }
     width = to
     travelled += dist
@@ -156,68 +188,89 @@ export function createBrushFx(paper: HTMLElement, canvas: HTMLCanvasElement, lay
     track(
       scroll.animate(
         [
-          { transform: s(0, 0) },
-          { transform: s(-px, px * 0.6) },
-          { transform: s(px * 0.8, -px * 0.4) },
-          { transform: s(-px * 0.5, px * 0.3) },
-          { transform: s(px * 0.25, 0) },
-          { transform: s(0, 0) },
+          { transform: s(0, 0), offset: 0 },
+          { transform: s(-px, px * 0.7), offset: 0.1 },
+          { transform: s(px * 0.55, -px * 0.3), offset: 0.26 },
+          { transform: s(-px * 0.18, px * 0.1), offset: 0.5 },
+          { transform: s(0, 0), offset: 1 },
         ],
-        { duration: ms, easing: 'ease-out' },
+        { duration: ms, easing: 'linear' },
       ),
     )
   }
 
   function punch(scale: number, ms: number) {
     if (reducedMotion()) return
-    track(paper.animate([{ transform: `scale(${scale})` }, { transform: 'scale(1)' }], { duration: ms, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' }))
+    track(paper.animate(
+        [
+          { transform: 'scale(1)', offset: 0, easing: 'cubic-bezier(0.3, 0, 0.1, 1)' },
+          { transform: `scale(${scale})`, offset: 0.14, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' },
+          { transform: 'scale(1)', offset: 1 },
+        ],
+        { duration: ms },
+      ))
   }
 
-  function splatter(x: number, y: number, power: number) {
-    if (reducedMotion()) return
-    const count = 6 + Math.round(power * 6)
+  function clearStains() {
+    stains.forEach((el) => el.remove())
+    stains = []
+  }
+
+  // Ink that lands and stays: a few uneven blots near the end of the stroke that soak
+  // into the paper and remain as a pale stain until the next stroke.
+  function blots(x: number, y: number, power: number) {
+    clearStains()
+    const count = 3 + Math.round(power * 2)
+    const still = reducedMotion()
     for (let i = 0; i < count; i++) {
-      const drop = document.createElement('span')
-      drop.className = 'level-ink-drop'
-      const r = (2 + Math.random() * 5) * unit
-      drop.style.width = `${r * 2}px`
-      drop.style.height = `${r * 2}px`
-      drop.style.left = `${x - r}px`
-      drop.style.top = `${y - r}px`
-      layer.appendChild(drop)
+      const el = document.createElement('span')
+      el.className = 'ink-blot'
+      // One main blot, the rest much smaller and further off.
+      const r = (i === 0 ? 5 + power * 4 : 1.2 + Math.random() * 3.2) * unit
       const a = Math.random() * Math.PI * 2
-      const d = (18 + Math.random() * 46) * unit * (0.7 + power * 0.7)
-      const tx = Math.cos(a) * d
-      const ty = Math.sin(a) * d
+      const d = i === 0 ? 3 * unit : (9 + Math.random() * 22) * unit * (0.6 + power)
+      const rad = () => 38 + Math.round(Math.random() * 30)
+      el.style.width = `${r * 2 * (0.85 + Math.random() * 0.5)}px`
+      el.style.height = `${r * 2}px`
+      el.style.left = `${Math.max(2, Math.min(size - 2, x + Math.cos(a) * d)) - r}px`
+      el.style.top = `${Math.max(2, Math.min(size - 2, y + Math.sin(a) * d)) - r}px`
+      el.style.borderRadius = `${rad()}% ${rad()}% ${rad()}% ${rad()}% / ${rad()}% ${rad()}% ${rad()}% ${rad()}%`
+      const rot = Math.round(Math.random() * 180)
+      layer.appendChild(el)
+      stains.push(el)
+      if (still) {
+        el.style.opacity = '0.14'
+        continue
+      }
       track(
-        drop.animate(
+        el.animate(
           [
-            { transform: 'translate3d(0, 0, 0) scale(0.4)', opacity: 0.95 },
-            { transform: `translate3d(${tx}px, ${ty}px, 0) scale(1)`, opacity: 0.85, offset: 0.45 },
-            { transform: `translate3d(${tx * 1.08}px, ${ty * 1.08 + 3}px, 0) scale(0.8)`, opacity: 0 },
+            { transform: `rotate(${rot}deg) scale(0.5)`, opacity: 0.92, offset: 0, easing: 'cubic-bezier(0.1, 0.9, 0.2, 1)' },
+            { transform: `rotate(${rot}deg) scale(1)`, opacity: 0.88, offset: 0.07, easing: 'cubic-bezier(0.4, 0, 0.7, 0.4)' },
+            { transform: `rotate(${rot}deg) scale(1.12)`, opacity: 0.14, offset: 1 },
           ],
-          { duration: 420 + Math.random() * 260, easing: 'cubic-bezier(0.1, 0.8, 0.3, 1)', fill: 'forwards' },
+          { duration: 1300 + Math.random() * 900, delay: i * 22, fill: 'both' },
         ),
-        () => drop.remove(),
       )
     }
   }
 
-  function ring(color: string, delay: number) {
-    if (reducedMotion()) return
+  // The calligrapher's seal on finished work.
+  function seal() {
     const el = document.createElement('span')
-    el.className = 'level-ink-ring'
-    el.style.borderColor = color
+    el.className = 'ink-seal'
+    el.textContent = '\u6210'
     layer.appendChild(el)
+    if (reducedMotion()) return
     track(
       el.animate(
         [
-          { transform: 'scale(0.12)', opacity: 0.9 },
-          { transform: 'scale(1.5)', opacity: 0 },
+          { transform: 'rotate(-13deg) scale(2.3)', opacity: 0, offset: 0, easing: 'cubic-bezier(0.7, 0, 0.9, 0.5)' },
+          { transform: 'rotate(-5deg) scale(0.93)', opacity: 1, offset: 0.42, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' },
+          { transform: 'rotate(-6deg) scale(1)', opacity: 1, offset: 1 },
         ],
-        { duration: 760, delay, easing: 'cubic-bezier(0.1, 0.7, 0.2, 1)', fill: 'both' },
+        { duration: 330 },
       ),
-      () => el.remove(),
     )
   }
 
@@ -234,9 +287,9 @@ export function createBrushFx(paper: HTMLElement, canvas: HTMLCanvasElement, lay
       clearCanvas()
       const p = strokeSpeed
       brushImpact(p)
-      splatter(lastX, lastY, p)
-      punch(1.012 + p * 0.006, 150)
-      shake(2 + p, 170)
+      blots(lastX, lastY, p)
+      punch(1.012 + p * 0.006, 190)
+      shake(2 + p, 200)
       vibrate(12)
     },
     mistake() {
@@ -253,9 +306,7 @@ export function createBrushFx(paper: HTMLElement, canvas: HTMLCanvasElement, lay
         timers.delete(t)
         if (!alive) return
         brushFinish()
-        ring(INK, 0)
-        ring('#b3261e', 110)
-        splatter(size / 2, size / 2, 1)
+        seal()
         punch(1.03, 260)
         shake(7, 420)
         vibrate([20, 40, 60, 40, 90])
@@ -281,6 +332,7 @@ export function createBrushFx(paper: HTMLElement, canvas: HTMLCanvasElement, lay
         }
       })
       animations.clear()
+      stains = []
       layer.replaceChildren()
       clearCanvas()
     },

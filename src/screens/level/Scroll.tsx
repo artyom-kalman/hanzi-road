@@ -42,9 +42,10 @@ interface Props {
   total: number
   complete: boolean
   children: ReactNode
+  hanzi?: string
 }
 
-export default function Scroll({ done, total, complete, children }: Props) {
+export default function Scroll({ done, total, complete, children, hanzi }: Props) {
   const steps = Math.max(1, total)
   const p = complete ? 1 : Math.min(1, done / steps)
   const followers = Math.min(7, steps - 1)
@@ -66,6 +67,11 @@ export default function Scroll({ done, total, complete, children }: Props) {
               <rect x="11" y="24" width="18" height="4" fill="#e3c98f" />
               <circle className="level-scroll-lamp" cx="20" cy="33" r="3.4" fill="#c8492b" />
             </svg>
+            <div className="ink-tally">
+              {Array.from({ length: steps }, (_, i) => (
+                <i key={i} className={i < done || complete ? 'is-on' : undefined} />
+              ))}
+            </div>
             <div className="level-scroll-walkers">
               <span className="level-scroll-walker is-lead">
                 <Walker robe={ROBES[0]} />
@@ -91,7 +97,21 @@ export default function Scroll({ done, total, complete, children }: Props) {
               <ellipse cx="34" cy="190" rx="10" ry="3" fill="#2c5c4d" opacity="0.45" />
               <path d="M70 70q8-8 14 0 6-8 14 0M40 96q5-5 9 0 5-5 9 0" stroke="#5b3a24" strokeWidth="1.4" fill="none" opacity="0.4" />
             </svg>
-            {children}
+            <div className="ink-frame">
+              <span className="ink-frame-label" aria-hidden="true">
+                Writing sheet{hanzi ? ` \u00b7 ${hanzi}` : ''}
+              </span>
+              <span className="ink-frame-col" lang="zh" aria-hidden="true">
+                {'\u4e00\u57ce\u4e00\u5b57'}
+                <b>{hanzi}</b>
+                {'\u6f22\u5b57\u4e4b\u8def'}
+              </span>
+              <span className="ink-cross is-tl" aria-hidden="true" />
+              <span className="ink-cross is-tr" aria-hidden="true" />
+              <span className="ink-cross is-bl" aria-hidden="true" />
+              <span className="ink-cross is-br" aria-hidden="true" />
+              {children}
+            </div>
             <svg className="level-scroll-side is-right" viewBox="0 0 120 320" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
               <circle cx="78" cy="60" r="16" fill="#c8492b" opacity="0.28" />
               <path d="M0 320V230q20-50 44-46 20 4 28 44 16-70 48-60v152z" fill="#24507a" opacity="0.18" />

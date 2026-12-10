@@ -5,6 +5,7 @@ import { playSfx, speak } from '../../lib/audio'
 import { createBrushFx } from './brushFx'
 import Scroll from './Scroll'
 import { cssVar, PracticeGrid, SoundButton, writerSize } from './shared'
+import './ink.css'
 
 type Status = 'loading' | 'ready' | 'done' | 'failed'
 
@@ -105,7 +106,7 @@ export default function Trace({ level, onDone }: { level: Level; onDone(mistakes
         {status === 'failed' && 'The stroke guide could not be loaded.'}
       </p>
 
-      <Scroll done={progress?.done ?? 0} total={progress?.total ?? 4} complete={status === 'done'}>
+      <Scroll done={progress?.done ?? 0} total={progress?.total ?? 4} complete={status === 'done'} hanzi={level.hanzi}>
         <div ref={paperRef} className={`level-paper level-paper-trace${status === 'done' ? ' is-done' : ''}`} style={{ width: size, height: size }}>
           <PracticeGrid />
           <div ref={writerRef} className="level-writer" />

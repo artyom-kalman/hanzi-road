@@ -1,0 +1,159 @@
+/* Trace step, poster treatment: plain sheet, ink rules, registration marks, seal. */
+.level-trace .level-scroll .level-scroll-sheet {
+  background: var(--p-paper, #f7f1e2);
+  background-image: none;
+}
+.level-trace .level-scroll .level-scroll-brocade {
+  height: 6px;
+  background: var(--p-ink, #17130f);
+  background-image: none;
+  border: 0;
+  box-shadow: none;
+}
+.level-trace .level-scroll .level-scroll-hills,
+.level-trace .level-scroll .level-scroll-gate,
+.level-trace .level-scroll .level-scroll-walkers,
+.level-trace .level-scroll .level-scroll-side,
+.level-trace .level-scroll .level-scroll-foot {
+  display: none;
+}
+.level-trace .level-scroll .level-scroll-road {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0 18px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--p-ink, #17130f);
+  overflow: visible;
+}
+.ink-tally {
+  display: flex;
+  gap: 5px;
+  align-items: flex-end;
+  height: 14px;
+}
+.ink-tally i {
+  display: block;
+  width: 3px;
+  height: 14px;
+  background: var(--p-ink, #17130f);
+  opacity: 0.14;
+  transform: scaleY(0.45);
+  transform-origin: 50% 100%;
+  transition: transform 180ms cubic-bezier(0.2, 0.9, 0.2, 1), opacity 120ms linear;
+}
+.ink-tally i:nth-child(3n + 2) { height: 13px; transform: scaleY(0.45) rotate(2deg); }
+.ink-tally i.is-on { opacity: 1; transform: scaleY(1) rotate(-3deg); }
+.ink-tally i.is-on:nth-child(2n) { transform: scaleY(1) rotate(2deg); }
+
+.level-trace .level-scroll .level-scroll-field {
+  padding-top: 34px;
+  padding-bottom: 30px;
+}
+.ink-frame {
+  position: relative;
+  flex: none;
+}
+.level-trace .level-scroll .level-scroll-field .level-paper,
+.level-trace .level-scroll .level-scroll-field .level-paper-trace.is-done {
+  border: 2px solid var(--p-ink, #17130f);
+  border-radius: 0;
+  box-shadow: 7px 7px 0 var(--p-red, #b3211a);
+  animation: none;
+  background-color: var(--p-cream, #efe6d1);
+}
+.level-trace .level-paper-trace::after,
+.level-trace .level-paper-trace.is-done::after {
+  display: none;
+  animation: none;
+}
+.ink-frame-label {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  margin-bottom: 12px;
+  font: 700 9px/1 var(--p-sans, 'Helvetica Neue', Helvetica, Arial, sans-serif);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--p-ink, #17130f);
+}
+.ink-frame-col {
+  position: absolute;
+  top: 0;
+  right: 100%;
+  margin-right: 14px;
+  writing-mode: vertical-rl;
+  font: 500 12px/1 var(--p-serif-zh, 'Noto Serif SC', 'Songti SC', serif);
+  letter-spacing: 0.5em;
+  color: var(--p-ink, #17130f);
+  white-space: nowrap;
+}
+.ink-frame-col b {
+  color: var(--p-red, #b3211a);
+  font-weight: 700;
+  padding: 0.5em 0;
+}
+.ink-cross {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--p-ink, #17130f), var(--p-ink, #17130f)) 50% 50% / 100% 1px no-repeat,
+    linear-gradient(var(--p-ink, #17130f), var(--p-ink, #17130f)) 50% 50% / 1px 100% no-repeat;
+}
+.ink-cross.is-tl { left: -8px; top: -8px; }
+.ink-cross.is-tr { right: -8px; top: -8px; }
+.ink-cross.is-bl { left: -8px; bottom: -8px; }
+.ink-cross.is-br { right: -8px; bottom: -8px; }
+/* The red shadow sits under the right and bottom marks; push those clear of it. */
+.ink-cross.is-tr, .ink-cross.is-br { right: -19px; }
+.ink-cross.is-bl, .ink-cross.is-br { bottom: -19px; }
+
+.level-trace .level-scroll .level-scroll-lamp { animation: none; }
+
+.ink-blot {
+  position: absolute;
+  background: #1c1814;
+  pointer-events: none;
+  opacity: 0.14;
+}
+.ink-seal {
+  position: absolute;
+  right: 5%;
+  bottom: 5%;
+  width: 19%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: var(--p-red, #b3211a);
+  color: var(--p-cream, #efe6d1);
+  font: 900 calc(var(--ink-seal-fs, 34px)) / 1 var(--p-serif-zh, 'Noto Serif SC', 'Songti SC', serif);
+  container-type: size;
+  transform: rotate(-6deg);
+  pointer-events: none;
+  clip-path: polygon(3% 1%, 31% 0, 34% 3%, 62% 1%, 97% 0, 100% 27%, 98% 30%, 100% 68%, 97% 96%, 71% 100%, 68% 97%, 40% 99%, 9% 100%, 0 93%, 2% 58%, 0 55%, 1% 12%);
+  box-shadow: inset 0 0 0 3px var(--p-red, #b3211a), inset 0 0 0 4.5px var(--p-cream, #efe6d1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ink-tally i { transition: none; }
+}
+
+/* Plain ink rods instead of the painted rollers; room for the side column and marks. */
+.level-trace .level-scroll .level-scroll-field {
+  padding-left: 46px;
+  padding-right: 40px;
+}
+.level-trace .level-scroll .level-scroll-roll {
+  width: 6px;
+  border-radius: 0;
+  background: var(--p-ink, #17130f);
+  box-shadow: none;
+}
+.level-trace .level-scroll .level-scroll-roll.is-left { left: -2px; }
+.level-trace .level-scroll .level-scroll-roll.is-right { right: -2px; }
+.level-trace .level-scroll .level-scroll-spiral { display: none; }
+.level-trace .level-scroll .level-scroll-window { box-shadow: none; border-radius: 0; }
