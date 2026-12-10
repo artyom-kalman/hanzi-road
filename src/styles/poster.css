@@ -218,7 +218,10 @@
   display: block;
   overflow: visible;
 }
-.poster-warrior g {
+.poster-warrior .pw-leg,
+.poster-warrior .pw-upper,
+.poster-warrior .pw-thrust,
+.poster-warrior .pw-cloak {
   transform-box: fill-box;
 }
 .poster-warrior .pw-leg {

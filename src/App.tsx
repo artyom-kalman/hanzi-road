@@ -3,9 +3,9 @@ import { content } from './game/content'
 import type { Player, Progress, Screen } from './game/types'
 import { api } from './lib/api'
 import { playSfx, unlockAudio } from './lib/audio'
-import Lanterns from './components/Lanterns'
-import TitleScenery from './components/TitleScenery'
+import TitleScreen from './screens/TitleScreen'
 import MapScreen from './screens/MapScreen'
+import { Briefing, briefingSeen, markBriefingSeen } from './screens/Briefing'
 
 const loadLevelScreen = () => import('./screens/LevelScreen')
 const loadBossScreen = () => import('./screens/BossScreen')
@@ -49,11 +49,21 @@ function deepLink(): Screen | null {
 }
 
 const initialScreen = deepLink()
-const TITLE = ['汉', '字', '之', '路']
+
+// Preview only: ?screen=briefing renders the first-time briefing directly.
+function previewBriefing(): boolean {
+  try {
+    return new URLSearchParams(window.location.search).get('screen') === 'briefing'
+  } catch {
+    return false
+  }
+}
+const initialBriefing = previewBriefing()
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>(initialScreen ?? { name: 'map' })
-  const [started, setStarted] = useState(initialScreen !== null)
+  const [started, setStarted] = useState(initialScreen !== null || initialBriefing)
+  const [briefing, setBriefing] = useState(initialBriefing)
   const [player, setPlayer] = useState<Player | null>(null)
   const [progress, setProgress] = useState<Progress | null>(null)
 
@@ -78,42 +88,30 @@ export default function App() {
     const hasProgress = !!progress && (Object.keys(progress.levels).length > 0 || Object.keys(progress.bosses).length > 0)
     const learned = progress ? Object.keys(progress.levels).length : 0
     return (
-      <main className="title-screen ink-paper ink-wash">
-        <div className="title-sun" aria-hidden="true" />
-        <TitleScenery />
-        <Lanterns variant="title" lightUp />
-        <div className="title-inner">
-          <h1 className="title-zh" lang="zh" aria-label="汉字之路">
-            {TITLE.map((ch, i) => (
-              <span key={ch} className="title-zh-char" style={{ animationDelay: `${0.15 + i * 0.28}s` }} aria-hidden="true">
-                {ch}
-              </span>
-            ))}
-          </h1>
-          <div className="title-en-row">
-            <span className="title-en ink-title">Hanzi Road</span>
-            <span className="title-seal ink-seal ink-seal--sm" lang="zh" aria-hidden="true">
-              路
-            </span>
-          </div>
-          <hr className="ink-divider title-divider" />
-          <p className="title-tagline">Cross China city by city. Every city teaches you one character: hear it, trace it, remember it.</p>
-          <button
-            className="ink-btn ink-btn--seal title-begin"
-            autoFocus
-            onClick={() => {
-              unlockAudio()
-              playSfx(hasProgress ? 'travel' : 'begin')
-              setStarted(true)
-            }}
-          >
-            {hasProgress ? 'Continue the journey' : 'Begin the journey'}
-          </button>
-          <p className="title-foot ink-muted">
-            {hasProgress ? `${learned} of ${content.levels.length} characters learned` : `${content.levels.length} characters · ${content.routes.length} guardians · sound on`}
-          </p>
-        </div>
-      </main>
+      <TitleScreen
+        hasProgress={hasProgress}
+        learned={learned}
+        total={content.levels.length}
+        onBegin={() => {
+          unlockAudio()
+          playSfx(hasProgress ? 'travel' : 'begin')
+          setStarted(true)
+          if (!hasProgress && !briefingSeen()) setBriefing(true)
+        }}
+      />
+    )
+  }
+
+  // First-time briefing: shown once, between the title and the map, to players with no progress.
+  const loadedProgress = !!progress && (Object.keys(progress.levels).length > 0 || Object.keys(progress.bosses).length > 0)
+  if (briefing && (initialBriefing || !loadedProgress)) {
+    return (
+      <Briefing
+        onMarch={() => {
+          markBriefingSeen()
+          setBriefing(false)
+        }}
+      />
     )
   }
 

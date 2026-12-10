@@ -381,6 +381,18 @@ h1, h2, h3, p { margin: 0; }
   animation: lantern-sway var(--sway, 5s) ease-in-out calc(var(--i) * -0.7s) infinite alternate;
   will-change: transform;
 }
+/* Lantern bodies are playable (the string and the gaps are not): a touch swings and rings them. */
+.lantern-svg { pointer-events: auto; cursor: pointer; }
+.lantern-swing--rung { animation: lantern-ring 1.6s ease-out 1; }
+@keyframes lantern-ring {
+  0% { transform: rotate(0deg); }
+  12% { transform: rotate(13deg); }
+  30% { transform: rotate(-9deg); }
+  48% { transform: rotate(6deg); }
+  66% { transform: rotate(-3.5deg); }
+  82% { transform: rotate(1.5deg); }
+  100% { transform: rotate(0deg); }
+}
 .lantern-cord { width: 1.5px; height: var(--drop, 0px); margin: 0 auto; background: #a87a1f; }
 .lanterns--map .lantern-cord { height: calc(var(--drop, 0px) * 0.5); }
 .lantern-svg { display: block; width: 100%; height: auto; position: relative; }
