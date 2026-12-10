@@ -20,7 +20,15 @@ export type Sfx =
   | 'begin'
   | 'bossIntro'
   | 'finalBlow'
-type Mood = 'map' | 'level' | 'boss' | 'off'
+  | 'hover'
+  | 'bell'
+  | 'paper'
+  | 'lock'
+  | 'roar'
+  | 'horn'
+  | 'armour'
+  | 'star'
+type Mood = 'map' | 'level' | 'boss' | 'title' | 'off'
 
 const MUTE_KEY = 'hanzi-road:muted'
 // Music tracks are peak-normalised, so this is their peak level under effects (0.7 bus) and speech (1.0).
@@ -108,27 +116,41 @@ const AVAILABLE_CLIPS = new Set<string>(
 )
 const CORE_SFX = ['tap', 'travel', 'begin']
 const SCREEN_SFX: Record<Exclude<Mood, 'off'>, string[]> = {
-  map: CORE_SFX,
+  map: [...CORE_SFX, 'hover', 'paper', 'lock', 'roar', 'horn', 'bell'],
+  title: [...CORE_SFX, 'hover', 'bell', 'armour', 'horn', 'paper'],
   level: ['stroke-1', 'stroke-2', 'stroke-3', 'correct', 'wrong', CHARACTER_COMPLETE_CLIP, 'levelComplete'],
   boss: ['bossIntro', 'bossHit', 'finalBlow', 'bossWin', 'bossLose', 'wrong'],
 }
 const ALL_SFX = [...AVAILABLE_CLIPS].filter((name) => !name.startsWith('music-'))
 const STROKE_VARIANTS = ['stroke-1', 'stroke-2', 'stroke-3']
-// Per-effect gain into the sfx bus: effects sit above music and below speech.
+// Per-effect gain into the sfx bus, derived from measured integrated loudness (ffmpeg ebur128)
+// of each clip after its peak normalisation, not set by ear. Targets before the 0.7 bus:
+// interface -17 LUFS (tap), feedback -14 (stroke, correct, wrong, travel), reward and impact -11
+// (the rest). Capped at 1.4 so a peak-normalised clip cannot clip the bus; bossHit (1.4 dB under its
+// band) and characterComplete (5 dB under, a peaky bow shot) hit that cap.
 const SAMPLE_GAIN: Record<Sfx, number> = {
-  tap: 0.5,
-  stroke: 0.6,
-  correct: 0.8,
-  wrong: 0.7,
-  travel: 0.7,
-  levelComplete: 0.7,
-  bossHit: 0.9,
-  bossWin: 0.9,
-  bossLose: 0.6,
-  characterComplete: 1,
-  begin: 1,
-  bossIntro: 0.95,
-  finalBlow: 1,
+  tap: 0.44,
+  stroke: 0.55,
+  correct: 0.59,
+  wrong: 0.62,
+  travel: 1,
+  levelComplete: 0.62,
+  bossHit: 1.4,
+  bossWin: 0.68,
+  bossLose: 0.58,
+  characterComplete: 1.4,
+  begin: 1.38,
+  bossIntro: 0.9,
+  finalBlow: 0.62,
+  // Interface details: hover is barely there, the rest sit around the tap / feedback bands.
+  hover: 0.12,
+  bell: 0.5,
+  paper: 0.5,
+  lock: 0.5,
+  roar: 0.7,
+  horn: 0.6,
+  armour: 0.5,
+  star: 0.4,
 }
 // Seconds the music dips for the effects that should own the moment.
 const HERO_SFX: Partial<Record<Sfx, number>> = {
@@ -140,7 +162,12 @@ const HERO_SFX: Partial<Record<Sfx, number>> = {
   levelComplete: 3,
 }
 // Per-mood gain into the music bus (which is already scaled by MUSIC_LEVEL).
-const LOOP_GAIN: Record<Exclude<Mood, 'off'>, number> = { map: 0.9, level: 0.5, boss: 1 }
+// From measured loudness (map -12.0, level -15.3, boss -10.3 LUFS): after MUSIC_LEVEL the tracks sit
+// at about -25 / -27 / -24 LUFS, 7-13 dB under the effect bands.
+const LOOP_GAIN: Record<Exclude<Mood, 'off'>, number> = { map: 0.93, level: 1.08, boss: 0.86, title: 1 }
+// The generated tracks fade out over their last ~5 s (to below -60 dB in the last 2 s), so the
+// loop wraps to the start before that fade instead of playing through it.
+const LOOP_TAIL_S = 5
 
 const buffers = new Map<string, AudioBuffer>()
 const onsets = new Map<string, number>()
@@ -225,7 +252,7 @@ function scheduleIdleSfxPreload(c: AudioContext): void {
 }
 
 // Plays the recorded effect; returns false when it is not loaded yet.
-function playSample(name: Sfx): boolean {
+function playSample(name: Sfx, rate?: number): boolean {
   const c = ready()
   if (!c || !sfxBus) return false
   let key: string = name
@@ -240,6 +267,7 @@ function playSample(name: Sfx): boolean {
   const src = c.createBufferSource()
   src.buffer = buffer
   if (name === 'stroke') src.playbackRate.value = 0.95 + Math.random() * 0.1
+  else if (rate && Number.isFinite(rate) && rate > 0) src.playbackRate.value = Math.min(4, Math.max(0.25, rate))
   const gain = c.createGain()
   gain.gain.value = SAMPLE_GAIN[name] * (norms.get(key) ?? 1)
   src.connect(gain).connect(sfxBus)
@@ -285,6 +313,37 @@ function getStreamTrack(c: AudioContext, mood: Exclude<Mood, 'off'>): StreamTrac
         voice.stop()
         voice = startSynthMood(mood)
       }
+    })
+    let wrapping = false
+    audio.addEventListener('timeupdate', () => {
+      const d = audio.duration
+      if (wrapping || !Number.isFinite(d) || d < 4 * LOOP_TAIL_S || d - audio.currentTime > LOOP_TAIL_S) return
+      // Fading out for a mood change: let it finish rather than restart.
+      if (track.stopTimer !== null || !voice || voice.mood !== mood) return
+      wrapping = true
+      const t = c.currentTime
+      gain.gain.cancelScheduledValues(t)
+      gain.gain.setValueAtTime(Math.max(gain.gain.value, 0.0001), t)
+      gain.gain.linearRampToValueAtTime(0.0001, t + 0.08)
+      window.setTimeout(() => {
+        // Stay locked until the seek has really happened: timeupdate keeps reporting the old
+        // position while seeking, which used to re-trigger the wrap and stutter the music.
+        const release = () => {
+          wrapping = false
+        }
+        audio.addEventListener('seeked', release, { once: true })
+        window.setTimeout(release, 4000)
+        try {
+          audio.currentTime = 0
+        } catch {
+          // ignore
+        }
+        if (track.stopTimer !== null || !voice || voice.mood !== mood) return
+        const t2 = c.currentTime
+        gain.gain.cancelScheduledValues(t2)
+        gain.gain.setValueAtTime(0.0001, t2)
+        gain.gain.linearRampToValueAtTime(LOOP_GAIN[mood], t2 + 0.12)
+      }, 90)
     })
     streamTracks.set(mood, track)
     return track
@@ -466,12 +525,19 @@ function gong(when: number, dest: AudioNode, base = 85, gain = 0.4, decay = 4) {
   noiseBurst(when, dest, 1800, 0.8, gain * 0.4, 0.4)
 }
 
-export function playSfx(name: Sfx): void {
+let sfxRequestedAt = -1e9
+// When playSfx was last called (performance.now()), so the delegated button tap can stand down.
+export function lastSfxAt(): number {
+  return sfxRequestedAt
+}
+
+export function playSfx(name: Sfx, rate?: number): void {
   try {
+    if (name !== 'hover') sfxRequestedAt = performance.now()
     const c = ready()
     if (!c || !sfxBus || muted) return
     dipMusic(HERO_SFX[name])
-    if (playSample(name)) return
+    if (playSample(name, rate)) return
     const t = c.currentTime + 0.01
     const bus = sfxBus
     switch (name) {
@@ -549,6 +615,7 @@ const MOODS: Record<Exclude<Mood, 'off'>, MoodConfig> = {
   map: { stepMs: 520, density: 0.42, low: 3, span: 9, drone: 65.41, drum: false },
   level: { stepMs: 760, density: 0.26, low: 4, span: 7, drone: 73.42, drum: false },
   boss: { stepMs: 260, density: 0.5, low: 0, span: 8, drone: 55, drum: true },
+  title: { stepMs: 640, density: 0.34, low: 2, span: 8, drone: 65.41, drum: true },
 }
 
 interface Voice {
@@ -660,7 +727,12 @@ export function setMusic(mood: Mood): void {
     const c = ready()
     if (!c) return
     if (mood !== 'off') loadScreenSamples(c, mood)
-    if (voice && voice.mood === mood) return
+    if (voice && voice.mood === mood) {
+      // A stream started before the first user gesture was blocked by autoplay: start it now.
+      const track = mood !== 'off' ? streamTracks.get(mood) : undefined
+      if (track && !track.failed && track.audio.paused) void track.audio.play().catch(() => {})
+      return
+    }
     voice?.stop()
     voice = null
     if (mood !== 'off') voice = startMood(mood)
@@ -837,4 +909,9 @@ export function setMuted(value: boolean): void {
 
 export function isMuted(): boolean {
   return muted
+}
+
+// Shared context and effects bus for brushSound.ts; null until audio is unlocked.
+export function getSfxNodes(): { ctx: AudioContext; bus: GainNode } | null {
+  return ctx && sfxBus ? { ctx, bus: sfxBus } : null
 }
