@@ -871,3 +871,217 @@
   .boss-figure-painted [class^='bf-'],
   .boss-figure-painted .boss-figure-pupil { animation: none !important; }
 }
+
+/* ---------- Weight pass (bx-*): hit-stop, slash, recoil, lunge, enrage, urgency ---------- */
+.boss-fight { --bx-stop: 90ms; }
+.boss-arena { width: 100%; max-width: 720px; }
+.bx-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+.boss-fight > :not(.bx-overlay):not(.boss-blow) { position: relative; z-index: 1; }
+
+/* Hit: a freeze of --bx-stop, then everything lands at once. */
+.bx-hit .boss-figure-painted [class^='bf-'] { animation-play-state: paused; }
+.boss-fight.bx-hit > :not(.bx-overlay):not(.boss-blow) { animation: bx-quake 0.32s var(--bx-stop) linear both; }
+.boss-hit.bx-recoil { animation: bx-recoil 0.5s var(--bx-stop) cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.bx-hitfx { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.bx-spark {
+  position: absolute; left: 50%; top: 46%; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(255, 236, 170, 0.5) 35%, transparent 68%);
+  opacity: 0; animation: bx-spark 0.3s ease-out both;
+}
+.bx-slash {
+  position: absolute; left: 50%; top: 46%; width: 250px; height: 7px; margin: -3px 0 0 -125px; border-radius: 4px;
+  background: linear-gradient(90deg, transparent, #fff 30%, #ffe9a8 60%, transparent);
+  opacity: 0; --bx-rot: -34deg;
+  animation: bx-slash 0.38s var(--bx-stop) cubic-bezier(0.1, 0.8, 0.2, 1) both;
+}
+.bx-slash-2 { --bx-rot: 28deg; height: 4px; animation-delay: calc(var(--bx-stop) + 70ms); }
+.bx-dmg {
+  position: absolute; left: 50%; top: 4%; margin-left: 46px;
+  font-family: var(--font-display); font-size: 2rem; font-weight: 700; line-height: 1; color: var(--gold);
+  text-shadow: 0 2px 0 var(--boss-night), 0 0 12px rgba(0, 0, 0, 0.7); white-space: nowrap;
+  opacity: 0; animation: bx-dmg 0.85s var(--bx-stop) cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.bx-dmg-enraged { color: #ff8a4c; font-size: 2.3rem; }
+
+/* Hit-point bar: a pale segment that drains a beat after the real one. */
+.bx-hp-lag {
+  position: absolute; inset: 0; background: #fff3d0; opacity: 0.85; transform-origin: left center;
+  transition: transform 0.55s ease-in 0.45s;
+}
+.boss-hp-fill { position: relative; }
+
+/* Combo slams in harder as it grows; breaks apart when lost. */
+.boss-combo { display: inline-block; transform-origin: right center; }
+.boss-combo.boss-combo-on { animation: bx-slam 0.42s var(--bx-stop) cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.bx-combo-break { display: inline-flex; color: var(--gold); font-weight: 700; }
+.bx-cb-l, .bx-cb-r { display: inline-block; white-space: pre; animation: bx-break-l 0.7s ease-in both; }
+.bx-cb-r { animation-name: bx-break-r; }
+
+/* The hero. */
+.bx-hero {
+  position: absolute; bottom: 0; left: max(2px, calc(50% - 215px)); height: 132px; z-index: 1; pointer-events: none;
+  transform-origin: 50% 100%;
+}
+.bx-hero-strike { animation: bx-hero-strike 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.bx-hero-stagger { animation: bx-hero-stagger 0.9s 0.16s ease-out both; }
+@media (max-width: 560px) {
+  .bx-hero { height: 88px; left: 0; }
+  .bx-slash { width: 200px; margin-left: -100px; }
+  .bx-dmg { font-size: 1.7rem; margin-left: 30px; }
+}
+
+/* Loss: the boss lunges, the screen takes it. */
+.bx-lunge { animation: bx-lunge 0.6s cubic-bezier(0.3, 0, 0.2, 1) both; position: relative; z-index: 2; }
+.boss-fight.bx-hurt > :not(.bx-overlay):not(.boss-blow) { animation: bx-quake-heavy 0.6s 0.16s linear both; }
+.boss-fight.boss-fight-hurt { animation: none; }
+.bx-impact {
+  z-index: 3; opacity: 0;
+  background: radial-gradient(ellipse at 50% 50%, rgba(190, 20, 20, 0.15) 30%, rgba(200, 16, 16, 0.75) 100%);
+  animation: bx-impact 0.7s 0.16s ease-out both;
+}
+.boss-heart { position: relative; display: inline-block; }
+.bx-shard {
+  position: absolute; inset: 0; color: var(--seal); text-shadow: none;
+  transform: scale(1.25); animation: bx-shard-l 0.8s 0.2s ease-in both;
+}
+.bx-shard-l { clip-path: polygon(0 0, 58% 0, 42% 38%, 60% 62%, 46% 100%, 0 100%); }
+.bx-shard-r { clip-path: polygon(58% 0, 100% 0, 100% 100%, 46% 100%, 60% 62%, 42% 38%); animation-name: bx-shard-r; }
+
+/* Enraged. */
+.bx-heat {
+  background:
+    radial-gradient(ellipse at 50% 20%, rgba(255, 90, 20, 0.34), transparent 62%),
+    linear-gradient(180deg, rgba(150, 10, 0, 0.22), rgba(255, 70, 0, 0.3));
+  animation: bx-fade-in 0.8s ease-out both;
+}
+.bx-enraged .boss-hp-fill { background: linear-gradient(90deg, #ff5a1f, #ffb02e); }
+.bx-enraged .boss-timer-text { color: #ffb08a; }
+.bx-enrage-banner {
+  position: absolute; left: 50%; top: 50%; z-index: 3; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 8px 26px; background: rgba(120, 8, 0, 0.92); border-top: 2px solid #ffb02e; border-bottom: 2px solid #ffb02e;
+  color: #fff3d0; white-space: nowrap;
+  opacity: 0; transform: translate(-50%, -50%);
+  animation: bx-banner 1.5s 0.25s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.bx-enrage-zh { font-family: var(--font-display); font-size: 1.9rem; line-height: 1; }
+.bx-enrage-word { font-size: 1.15rem; font-weight: 800; letter-spacing: 0.32em; margin-right: -0.32em; color: #ffb02e; }
+
+/* Last two seconds. */
+.bx-urgent .boss-timer-text { color: #ff5a4a; font-weight: 700; animation: bx-pulse 0.5s ease-in-out infinite alternate; }
+.bx-urgent .boss-incense-stick { background: #ff5a4a; }
+.bx-urgent .boss-option:not(:disabled) { border-color: color-mix(in srgb, #ff5a4a 70%, transparent); }
+
+@keyframes bx-quake {
+  0%, 100% { transform: none; }
+  15% { transform: translate(var(--bx-amp), calc(var(--bx-amp) * -0.6)); }
+  35% { transform: translate(calc(var(--bx-amp) * -0.9), calc(var(--bx-amp) * 0.5)); }
+  55% { transform: translate(calc(var(--bx-amp) * 0.6), calc(var(--bx-amp) * 0.3)); }
+  75% { transform: translate(calc(var(--bx-amp) * -0.3), 0); }
+}
+@keyframes bx-quake-heavy {
+  0%, 100% { transform: none; }
+  10% { transform: translate(-9px, 6px); }
+  22% { transform: translate(8px, -5px); }
+  36% { transform: translate(-7px, -3px); }
+  50% { transform: translate(6px, 4px); }
+  64% { transform: translate(-4px, 2px); }
+  78% { transform: translate(3px, -2px); }
+  90% { transform: translate(-1px, 1px); }
+}
+@keyframes bx-recoil {
+  0% { transform: none; }
+  18% { transform: translate(calc(12px * var(--bx-pow)), -6px) rotate(calc(4deg * var(--bx-pow))) scale(0.97); }
+  45% { transform: translate(-5px, 2px) rotate(-1.5deg); }
+  70% { transform: translate(2px, 0) rotate(0.5deg); }
+  100% { transform: none; }
+}
+@keyframes bx-spark {
+  0% { opacity: 0.95; transform: scale(0.5); }
+  30% { opacity: 0.9; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.25); }
+}
+@keyframes bx-slash {
+  0% { opacity: 0; transform: rotate(var(--bx-rot)) translateX(-70%) scale(0.2, 1); }
+  25% { opacity: 1; transform: rotate(var(--bx-rot)) scale(var(--bx-pow), calc(var(--bx-pow) * 1.4)); }
+  100% { opacity: 0; transform: rotate(var(--bx-rot)) translateX(22%) scale(calc(var(--bx-pow) * 1.15), 0.2); }
+}
+@keyframes bx-dmg {
+  0% { opacity: 0; transform: translateY(26px) scale(0.5); }
+  18% { opacity: 1; transform: translateY(0) scale(calc(1.05 * var(--bx-pow))); }
+  60% { opacity: 1; transform: translateY(-16px) scale(1); }
+  100% { opacity: 0; transform: translateY(-44px) scale(0.95); }
+}
+@keyframes bx-slam {
+  0% { opacity: 0; transform: scale(var(--bx-combo)) rotate(-5deg); }
+  55% { opacity: 1; transform: scale(0.92); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes bx-break-l {
+  0% { opacity: 1; transform: none; }
+  20% { opacity: 1; transform: translate(-3px, -3px) rotate(-6deg); }
+  100% { opacity: 0; transform: translate(-16px, 22px) rotate(-28deg); }
+}
+@keyframes bx-break-r {
+  0% { opacity: 1; transform: none; }
+  20% { opacity: 1; transform: translate(3px, -4px) rotate(8deg); }
+  100% { opacity: 0; transform: translate(14px, 26px) rotate(34deg); }
+}
+@keyframes bx-hero-strike {
+  0% { transform: none; }
+  22% { transform: translateX(26px) rotate(4deg) scale(1.06); }
+  100% { transform: none; }
+}
+@keyframes bx-hero-stagger {
+  0% { transform: none; opacity: 1; }
+  18% { transform: translateX(-22px) rotate(-11deg); opacity: 0.55; }
+  36% { opacity: 1; }
+  50% { transform: translateX(-14px) rotate(-6deg); opacity: 0.6; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes bx-lunge {
+  0% { transform: none; }
+  22% { transform: translate(8px, -8px) scale(0.96); }
+  42% { transform: translate(-34px, 16px) scale(1.24) rotate(-5deg); }
+  100% { transform: none; }
+}
+@keyframes bx-impact {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes bx-shard-l {
+  0% { opacity: 1; transform: scale(1.25); }
+  25% { opacity: 1; transform: translate(-3px, -2px) rotate(-10deg) scale(1.3); }
+  100% { opacity: 0; transform: translate(-9px, 30px) rotate(-50deg) scale(1.1); }
+}
+@keyframes bx-shard-r {
+  0% { opacity: 1; transform: scale(1.25); }
+  25% { opacity: 1; transform: translate(3px, -3px) rotate(12deg) scale(1.3); }
+  100% { opacity: 0; transform: translate(11px, 34px) rotate(60deg) scale(1.1); }
+}
+@keyframes bx-banner {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(2.2); }
+  14% { opacity: 1; transform: translate(-50%, -50%) scale(0.96); }
+  20%, 78% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.06); }
+}
+@keyframes bx-pulse {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0.6; transform: scale(1.22); }
+}
+@keyframes bx-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bx-fade { 0% { opacity: 0; } 20%, 70% { opacity: 1; } 100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .boss-fight.bx-hit > *, .boss-fight.bx-hurt > *, .boss-hit.bx-recoil, .bx-lunge, .bx-hero, .bx-slash, .bx-spark,
+  .bx-shard, .bx-cb-l, .bx-cb-r, .boss-combo.boss-combo-on, .bx-urgent .boss-timer-text { animation: none !important; }
+  .bx-slash, .bx-spark, .bx-shard { display: none; }
+  .bx-combo-break { opacity: 0.5; }
+  .bx-dmg, .bx-impact, .bx-enrage-banner {
+    animation-name: bx-fade !important; animation-duration: 0.8s !important; animation-delay: 0ms !important;
+    animation-timing-function: ease-out !important;
+  }
+  .bx-enrage-banner { animation-duration: 1.4s !important; }
+  .bx-hp-lag { transition: none; }
+}

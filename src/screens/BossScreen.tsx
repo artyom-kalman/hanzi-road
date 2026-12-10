@@ -4,13 +4,18 @@ import { api } from '../lib/api'
 import { playSfx, setMusic, speak, unlockAudio } from '../lib/audio'
 import BossFigure from './boss/BossFigure'
 import Leaderboard from './boss/Leaderboard'
+import { ENRAGE_AT, ENRAGE_SCORE, ENRAGE_TIME, EnrageBanner, Hero, HitFx, buzz, comboPower } from './boss/FightFx'
+import { HallOfWarriorsStrip } from '../components/HallOfWarriors'
+import { formatCoords } from './title/coords'
 import { buildPool, makeQuestion, multiplierFor, type Question } from './boss/questions'
+import '../styles/poster.css'
 import './boss/boss.css'
 
 const MAX_HEARTS = 3
 const CORRECT_PAUSE_MS = 650
 const WRONG_PAUSE_MS = 1500
 const END_PAUSE_MS = 900
+const ENRAGE_PAUSE_MS = 1300
 
 type Phase = 'intro' | 'fight' | 'won' | 'lost'
 
@@ -22,7 +27,12 @@ interface Fight {
   question: Question
   deadline: number
   // Set while the answer is being revealed; input is locked.
-  feedback: { chosen: number | null; correct: boolean; gained: number } | null
+  feedback: { chosen: number | null; correct: boolean; gained: number; broken?: number } | null
+  // Seconds allowed for the current question (shorter once the boss is enraged).
+  limit: number
+  enraged: boolean
+  // True from the hit that enrages the boss until the next answer.
+  enrageBanner: boolean
   wrongIds: string[]
   hitKey: number
   hurtKey: number
@@ -90,6 +100,9 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
       question: nextQuestion(null),
       deadline: Date.now() + boss.secondsPerQuestion * 1000,
       feedback: null,
+      limit: boss.secondsPerQuestion,
+      enraged: false,
+      enrageBanner: false,
       wrongIds: [],
       hitKey: 0,
       hurtKey: 0,
@@ -105,7 +118,7 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
       if (!boss || submitted.current) return
       submitted.current = true
       // The final blow has its own sound; let it ring before the victory cue.
-      if (won) later(() => playSfx('bossWin'), 900)
+      if (won) later(() => playSfx('bossWin'), 1600)
       else playSfx('bossLose')
       setBlow(won ? 'won' : 'lost')
       api
@@ -128,28 +141,35 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
       let next: Fight
       if (correct) {
         const combo = current.combo + 1
-        const timeBonus = Math.round((secondsLeft / boss.secondsPerQuestion) * 100)
-        const gained = Math.round((100 + timeBonus) * multiplierFor(combo))
+        const timeBonus = Math.round(Math.min(1, secondsLeft / current.limit) * 100)
+        const gained = Math.round((100 + timeBonus) * multiplierFor(combo) * (current.enraged ? ENRAGE_SCORE : 1))
+        const hp = current.hp - 1
+        const enragesNow = !current.enraged && hp > 0 && hp <= boss.hp * ENRAGE_AT
         next = {
           ...current,
-          hp: current.hp - 1,
+          hp,
+          enraged: current.enraged || enragesNow,
+          enrageBanner: enragesNow,
           score: current.score + gained,
           combo,
           feedback: { chosen, correct, gained },
           hitKey: current.hitKey + 1,
         }
         playSfx(next.hp <= 0 ? 'finalBlow' : 'bossHit')
+        buzz(20)
       } else {
         const id = current.question.level.id
         next = {
           ...current,
           hearts: current.hearts - 1,
           combo: 0,
-          feedback: { chosen, correct, gained: 0 },
+          enrageBanner: false,
+          feedback: { chosen, correct, gained: 0, broken: current.combo },
           wrongIds: current.wrongIds.includes(id) ? current.wrongIds : [...current.wrongIds, id],
           hurtKey: current.hurtKey + 1,
         }
         playSfx('wrong')
+        buzz([30, 40, 60])
       }
       fightRef.current = next
       setFight(next)
@@ -164,17 +184,19 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
         () => {
           const latest = fightRef.current
           if (!latest) return
+          const limit = boss.secondsPerQuestion * (latest.enraged ? ENRAGE_TIME : 1)
           const advanced: Fight = {
             ...latest,
             question: nextQuestion(latest.question.level.id),
-            deadline: Date.now() + boss.secondsPerQuestion * 1000,
+            limit,
+            deadline: Date.now() + limit * 1000,
             feedback: null,
           }
           fightRef.current = advanced
           setFight(advanced)
           setNow(Date.now())
         },
-        correct ? CORRECT_PAUSE_MS : WRONG_PAUSE_MS,
+        !correct ? WRONG_PAUSE_MS : next.enrageBanner ? ENRAGE_PAUSE_MS : CORRECT_PAUSE_MS,
       )
     },
     [boss, finish, later, nextQuestion],
@@ -321,6 +343,7 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
           </div>
         </section>
         <Leaderboard bossId={boss.id} playerId={player.id} limit={10} title="Leaderboard" />
+        <HallOfWarriorsStrip playerId={player.id} />
       </main>
     )
   }
@@ -329,11 +352,25 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
   const q = fight.question
   // `now` stops ticking while feedback shows, so the bar freezes at the moment of the answer.
   const secondsLeft = Math.max(0, (fight.deadline - now) / 1000)
-  const fraction = Math.min(1, secondsLeft / boss.secondsPerQuestion)
+  const fraction = Math.min(1, secondsLeft / fight.limit)
+  const fb = fight.feedback
+  const hit = !!fb?.correct
+  const hurt = !!fb && !fb.correct
+  const urgent = !fb && secondsLeft <= 2
+  const power = comboPower(fight.combo)
+  const fxVars = {
+    ...tint,
+    ['--bx-amp' as string]: `${3 + power * 5}px`,
+    ['--bx-pow' as string]: String(1 + power * 0.7),
+    ['--bx-combo' as string]: String(1.5 + power * 1.1),
+  }
+  const fxClass = `${hit ? ' bx-hit' : ''}${hurt ? ' bx-hurt' : ''}${urgent ? ' bx-urgent' : ''}${fight.enraged ? ' bx-enraged' : ''}`
   const showHanzi = q.kind === 'charToMeaning' || q.kind === 'charToPinyin'
 
   return (
-    <main className={`boss-screen boss-fight${fight.hurtKey ? ' boss-fight-hurt' : ''}`} style={tint} key={`hurt-${fight.hurtKey}`}>
+    <main className={`boss-screen boss-fight${fight.hurtKey ? ' boss-fight-hurt' : ''}${fxClass}`} style={fxVars} key={`hurt-${fight.hurtKey}`}>
+      {fight.enraged && <div className="bx-overlay bx-heat" aria-hidden="true" />}
+      {hurt && <div className="bx-overlay bx-impact" aria-hidden="true" />}
       <header className="boss-hud">
         <div className="boss-hud-boss">
           <span className="boss-hud-name" lang="zh">
@@ -347,6 +384,7 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
             aria-valuemax={boss.hp}
             aria-valuenow={fight.hp}
           >
+            <div className="bx-hp-lag" style={{ transform: `scaleX(${Math.max(0, fight.hp / boss.hp)})` }} />
             <div className="boss-hp-fill" style={{ transform: `scaleX(${Math.max(0, fight.hp / boss.hp)})` }} />
             <span className="boss-hp-text">
               {fight.hp} / {boss.hp}
@@ -358,25 +396,42 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
             {Array.from({ length: MAX_HEARTS }, (_, i) => (
               <span key={i} className={`boss-heart${i < fight.hearts ? '' : ' boss-heart-lost'}`}>
                 ♥
+                {hurt && i === fight.hearts && (
+                  <>
+                    <span className="bx-shard bx-shard-l" aria-hidden="true">
+                      ♥
+                    </span>
+                    <span className="bx-shard bx-shard-r" aria-hidden="true">
+                      ♥
+                    </span>
+                  </>
+                )}
               </span>
             ))}
           </span>
           <span className="boss-score">{fight.score}</span>
           <span className={`boss-combo${fight.combo > 1 ? ' boss-combo-on' : ''}`} key={`combo-${fight.combo}`}>
-            {fight.combo > 1 ? `${fight.combo} combo ×${multiplierFor(fight.combo)}` : 'no combo'}
+            {fight.combo > 1 ? (
+              `${fight.combo} combo ×${multiplierFor(fight.combo)}`
+            ) : hurt && (fb?.broken ?? 0) > 1 ? (
+              <span className="bx-combo-break" aria-label="combo broken">
+                <span className="bx-cb-l">{fb?.broken} com</span>
+                <span className="bx-cb-r">bo</span>
+              </span>
+            ) : (
+              'no combo'
+            )}
           </span>
         </div>
       </header>
 
       <div className="boss-arena">
-        <div key={`hit-${fight.hitKey}`} className={fight.hitKey ? 'boss-hit' : ''}>
+        <Hero state={hit ? 'strike' : hurt ? 'stagger' : 'idle'} />
+        <div key={`hit-${fight.hitKey}`} className={hit ? 'boss-hit bx-recoil' : hurt ? 'bx-lunge' : ''}>
           <BossFigure bossId={boss.id} color={route.color} nameZh={boss.nameZh} className="boss-figure-small" />
         </div>
-        {fight.feedback?.correct && (
-          <span className="boss-gain" key={`gain-${q.key}`}>
-            +{fight.feedback.gained}
-          </span>
-        )}
+        {fb?.correct && <HitFx key={`gain-${q.key}`} gained={fb.gained} combo={fight.combo} enraged={fight.enraged && !fight.enrageBanner} />}
+        {fight.enrageBanner && <EnrageBanner nameZh={boss.nameZh} />}
       </div>
 
       <div className="boss-incense" aria-hidden="true">
@@ -386,7 +441,7 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
         </div>
       </div>
       <p className="boss-timer-text" aria-live="off">
-        {Math.ceil(secondsLeft)}s
+        {Math.ceil(secondsLeft)}s{fight.enraged ? ' · enraged ×1.5' : ''}
       </p>
 
       <section className="boss-question" aria-live="polite">
