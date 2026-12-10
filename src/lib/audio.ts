@@ -1,22 +1,39 @@
 import type { Level } from '../game/types'
 import { api } from './api'
+import sfxManifest from '../game/sfx-manifest.json'
 
-// Synthesized sound for Hanzi Road: plucked-string effects, gongs, a generative
-// pentatonic ambience and pronunciation playback. No audio files besides
-// optional pre-generated pronunciation clips.
+// Sound for Hanzi Road: generated effect and music clips (sfx-manifest.json) with a
+// synthesized fallback for each (plucked strings, gongs, a generative pentatonic
+// ambience), plus pronunciation playback.
 
-export type Sfx = 'tap' | 'correct' | 'wrong' | 'stroke' | 'levelComplete' | 'bossHit' | 'bossWin' | 'bossLose' | 'travel'
+export type Sfx =
+  | 'tap'
+  | 'correct'
+  | 'wrong'
+  | 'stroke'
+  | 'levelComplete'
+  | 'bossHit'
+  | 'bossWin'
+  | 'bossLose'
+  | 'travel'
+  | 'characterComplete'
+  | 'begin'
+  | 'bossIntro'
+  | 'finalBlow'
 type Mood = 'map' | 'level' | 'boss' | 'off'
 
 const MUTE_KEY = 'hanzi-road:muted'
-const MUSIC_LEVEL = 0.16
-const DUCK_LEVEL = 0.25
+// Music tracks are peak-normalised, so this is their peak level under effects (0.7 bus) and speech (1.0).
+const MUSIC_LEVEL = 0.24
+const DUCK_LEVEL = 0.22 // music under speech
+const HERO_DUCK_LEVEL = 0.45 // music under the big one-shot effects
 
 let ctx: AudioContext | null = null
 let master: GainNode | null = null
 let sfxBus: GainNode | null = null
 let musicBus: GainNode | null = null
 let duckGain: GainNode | null = null
+let heroDuck: GainNode | null = null
 let noiseBuffer: AudioBuffer | null = null
 let muted = readMuted()
 let desiredMood: Mood = 'off'
@@ -55,15 +72,280 @@ export function unlockAudio(): void {
       duckGain.connect(master)
       musicBus = ctx.createGain()
       musicBus.gain.value = MUSIC_LEVEL
-      musicBus.connect(duckGain)
+      heroDuck = ctx.createGain()
+      heroDuck.gain.value = 1
+      heroDuck.connect(duckGain)
+      musicBus.connect(heroDuck)
       noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
       const data = noiseBuffer.getChannelData(0)
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-      if (desiredMood !== 'off') startMood(desiredMood)
+      if (desiredMood !== 'off') voice = startMood(desiredMood)
+      loadScreenSamples(ctx, desiredMood)
+      scheduleIdleSfxPreload(ctx)
     }
     if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
   } catch {
     // audio unavailable
+  }
+}
+
+// ---------- Recorded instrument samples ----------
+// Small UI/screen effects are fetched on demand (current screen first, remaining SFX
+// during idle time). Long music tracks stream lazily through HTMLAudioElement into
+// musicBus only when their mood is entered, never all three up front.
+
+// Which of the generated bow candidates plays when a character is finished:
+// 'characterComplete-1', '-2' or '-3' (audition them at /sounds.html).
+const CHARACTER_COMPLETE_CLIP = 'characterComplete-1'
+
+const SAMPLE_BASE: string = sfxManifest.baseUrl
+// Changes on every generation run so regenerated clips are not served from the HTTP cache.
+const SAMPLE_VERSION: string = (sfxManifest as { version?: string }).version ?? ''
+const AVAILABLE_CLIPS = new Set<string>(
+  (sfxManifest.clips as string[]).filter(
+    (name) => !name.startsWith('characterComplete-') || name === CHARACTER_COMPLETE_CLIP,
+  ),
+)
+const CORE_SFX = ['tap', 'travel', 'begin']
+const SCREEN_SFX: Record<Exclude<Mood, 'off'>, string[]> = {
+  map: CORE_SFX,
+  level: ['stroke-1', 'stroke-2', 'stroke-3', 'correct', 'wrong', CHARACTER_COMPLETE_CLIP, 'levelComplete'],
+  boss: ['bossIntro', 'bossHit', 'finalBlow', 'bossWin', 'bossLose', 'wrong'],
+}
+const ALL_SFX = [...AVAILABLE_CLIPS].filter((name) => !name.startsWith('music-'))
+const STROKE_VARIANTS = ['stroke-1', 'stroke-2', 'stroke-3']
+// Per-effect gain into the sfx bus: effects sit above music and below speech.
+const SAMPLE_GAIN: Record<Sfx, number> = {
+  tap: 0.5,
+  stroke: 0.6,
+  correct: 0.8,
+  wrong: 0.7,
+  travel: 0.7,
+  levelComplete: 0.7,
+  bossHit: 0.9,
+  bossWin: 0.9,
+  bossLose: 0.6,
+  characterComplete: 1,
+  begin: 1,
+  bossIntro: 0.95,
+  finalBlow: 1,
+}
+// Seconds the music dips for the effects that should own the moment.
+const HERO_SFX: Partial<Record<Sfx, number>> = {
+  characterComplete: 3,
+  begin: 3.5,
+  bossIntro: 3,
+  finalBlow: 3.5,
+  bossWin: 4.5,
+  levelComplete: 3,
+}
+// Per-mood gain into the music bus (which is already scaled by MUSIC_LEVEL).
+const LOOP_GAIN: Record<Exclude<Mood, 'off'>, number> = { map: 0.9, level: 0.5, boss: 1 }
+
+const buffers = new Map<string, AudioBuffer>()
+const onsets = new Map<string, number>()
+// Generated clips differ a lot in level, so each is scaled to a common peak.
+const norms = new Map<string, number>()
+const requestedClips = new Set<string>()
+let idlePreloadScheduled = false
+
+function sampleUrl(name: string): string {
+  return `${SAMPLE_BASE}/${name}.mp3${SAMPLE_VERSION ? `?v=${encodeURIComponent(SAMPLE_VERSION)}` : ''}`
+}
+
+function findPeak(buffer: AudioBuffer): number {
+  let peak = 0
+  for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+    const data = buffer.getChannelData(ch)
+    for (let i = 0; i < data.length; i++) {
+      const v = Math.abs(data[i])
+      if (v > peak) peak = v
+    }
+  }
+  return peak
+}
+
+// Offset of the first audible sample, so effects start on the tap rather than after
+// the encoder's leading silence.
+function findOnset(buffer: AudioBuffer, peak: number): number {
+  const data = buffer.getChannelData(0)
+  const limit = Math.min(data.length, Math.floor(buffer.sampleRate * 0.5))
+  const threshold = Math.max(peak * 0.05, 0.002)
+  for (let i = 0; i < limit; i++) {
+    if (Math.abs(data[i]) > threshold) return Math.max(0, i / buffer.sampleRate - 0.004)
+  }
+  return 0
+}
+
+function loadClip(c: AudioContext, name: string): void {
+  if (!AVAILABLE_CLIPS.has(name) || requestedClips.has(name)) return
+  requestedClips.add(name)
+  void (async () => {
+    try {
+      const res = await fetch(sampleUrl(name))
+      if (!res.ok) return
+      const bytes = await res.arrayBuffer()
+      const buffer = await new Promise<AudioBuffer>((resolve, reject) => {
+        const p = c.decodeAudioData(bytes, resolve, reject)
+        if (p && typeof p.then === 'function') p.then(resolve, reject)
+      })
+      const peak = findPeak(buffer)
+      norms.set(name, peak > 0 ? Math.min(1 / peak, 8) : 1)
+      onsets.set(name, findOnset(buffer, peak))
+      buffers.set(name, buffer)
+    } catch {
+      // keep the synthesized fallback
+    }
+  })()
+}
+
+function loadScreenSamples(c: AudioContext, mood: Mood): void {
+  for (const name of CORE_SFX) loadClip(c, name)
+  if (mood !== 'off') {
+    for (const name of SCREEN_SFX[mood]) loadClip(c, name)
+  }
+}
+
+function scheduleIdleSfxPreload(c: AudioContext): void {
+  if (idlePreloadScheduled) return
+  idlePreloadScheduled = true
+  const preloadRemaining = () => {
+    for (const name of ALL_SFX) loadClip(c, name)
+  }
+  const win = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+  }
+  window.setTimeout(() => {
+    if (typeof win.requestIdleCallback === 'function') {
+      win.requestIdleCallback(preloadRemaining, { timeout: 6000 })
+    } else {
+      preloadRemaining()
+    }
+  }, 2500)
+}
+
+// Plays the recorded effect; returns false when it is not loaded yet.
+function playSample(name: Sfx): boolean {
+  const c = ready()
+  if (!c || !sfxBus) return false
+  let key: string = name
+  if (name === 'stroke') {
+    const loaded = STROKE_VARIANTS.filter((v) => buffers.has(v))
+    if (!loaded.length) return false
+    key = loaded[Math.floor(Math.random() * loaded.length)]
+  }
+  if (name === 'characterComplete') key = CHARACTER_COMPLETE_CLIP
+  const buffer = buffers.get(key)
+  if (!buffer) return false
+  const src = c.createBufferSource()
+  src.buffer = buffer
+  if (name === 'stroke') src.playbackRate.value = 0.95 + Math.random() * 0.1
+  const gain = c.createGain()
+  gain.gain.value = SAMPLE_GAIN[name] * (norms.get(key) ?? 1)
+  src.connect(gain).connect(sfxBus)
+  src.onended = () => {
+    src.disconnect()
+    gain.disconnect()
+  }
+  src.start(c.currentTime + 0.005, onsets.get(key) ?? 0)
+  return true
+}
+
+// Lazily-created streaming tracks (HTMLAudioElement -> MediaElementAudioSourceNode -> musicBus)
+// so long music files stream instead of decoding tens of MB of PCM up front.
+interface StreamTrack {
+  audio: HTMLAudioElement
+  source: MediaElementAudioSourceNode
+  gain: GainNode
+  failed: boolean
+  stopTimer: number | null
+  gen: number
+}
+const streamTracks = new Map<Exclude<Mood, 'off'>, StreamTrack>()
+
+function getStreamTrack(c: AudioContext, mood: Exclude<Mood, 'off'>): StreamTrack | null {
+  const clipName = `music-${mood}`
+  if (!AVAILABLE_CLIPS.has(clipName) || !musicBus) return null
+  const existing = streamTracks.get(mood)
+  if (existing) return existing.failed ? null : existing
+  try {
+    const audio = new Audio()
+    audio.crossOrigin = 'anonymous'
+    audio.loop = true
+    audio.preload = 'auto'
+    audio.src = sampleUrl(clipName)
+    const source = c.createMediaElementSource(audio)
+    const gain = c.createGain()
+    gain.gain.value = 0.0001
+    source.connect(gain).connect(musicBus)
+    const track: StreamTrack = { audio, source, gain, failed: false, stopTimer: null, gen: 0 }
+    audio.addEventListener('error', () => {
+      track.failed = true
+      if (voice && voice.sampled && voice.mood === mood && desiredMood === mood) {
+        voice.stop()
+        voice = startSynthMood(mood)
+      }
+    })
+    streamTracks.set(mood, track)
+    return track
+  } catch {
+    return null
+  }
+}
+
+function startStreamMood(mood: Exclude<Mood, 'off'>): Voice | null {
+  const c = ready()
+  if (!c || !musicBus) return null
+  const track = getStreamTrack(c, mood)
+  if (!track) return null
+
+  if (track.stopTimer !== null) {
+    window.clearTimeout(track.stopTimer)
+    track.stopTimer = null
+  }
+  const gen = ++track.gen
+  const now = c.currentTime
+  const targetGain = LOOP_GAIN[mood]
+  track.gain.gain.cancelScheduledValues(now)
+  track.gain.gain.setValueAtTime(Math.max(track.gain.gain.value, 0.0001), now)
+  track.gain.gain.exponentialRampToValueAtTime(targetGain, now + 1.5)
+
+  void track.audio.play().catch(() => {
+    // Autoplay blocked or network error: fall back to synth only if load actually failed.
+    if (track.audio.error) {
+      track.failed = true
+      if (voice && voice.sampled && voice.mood === mood && desiredMood === mood) {
+        voice.stop()
+        voice = startSynthMood(mood)
+      }
+    }
+  })
+
+  return {
+    mood,
+    gain: track.gain,
+    sampled: true,
+    stop() {
+      const stopNow = c.currentTime
+      try {
+        track.gain.gain.cancelScheduledValues(stopNow)
+        track.gain.gain.setValueAtTime(Math.max(track.gain.gain.value, 0.0001), stopNow)
+        track.gain.gain.exponentialRampToValueAtTime(0.0001, stopNow + 1.5)
+      } catch {
+        // already stopped
+      }
+      if (track.stopTimer !== null) window.clearTimeout(track.stopTimer)
+      track.stopTimer = window.setTimeout(() => {
+        track.stopTimer = null
+        if (track.gen === gen) {
+          try {
+            track.audio.pause()
+          } catch {
+            // ignore
+          }
+        }
+      }, 1600)
+    },
   }
 }
 
@@ -98,6 +380,15 @@ function pluck(freq: number, when: number, dest: AudioNode, gain = 0.35, decay =
   osc.connect(filter)
   osc2.connect(mix2).connect(filter)
   filter.connect(env).connect(dest)
+  osc.onended = () => {
+    osc.disconnect()
+    filter.disconnect()
+    env.disconnect()
+  }
+  osc2.onended = () => {
+    osc2.disconnect()
+    mix2.disconnect()
+  }
   osc.start(when)
   osc2.start(when)
   osc.stop(when + decay + 0.05)
@@ -117,6 +408,11 @@ function noiseBurst(when: number, dest: AudioNode, freq: number, q: number, gain
   env.gain.setValueAtTime(gain, when)
   env.gain.exponentialRampToValueAtTime(0.0001, when + dur)
   src.connect(filter).connect(env).connect(dest)
+  src.onended = () => {
+    src.disconnect()
+    filter.disconnect()
+    env.disconnect()
+  }
   src.start(when)
   src.stop(when + dur + 0.05)
 }
@@ -133,6 +429,10 @@ function woodblock(when: number, dest: AudioNode, freq = 190, gain = 0.6) {
   env.gain.exponentialRampToValueAtTime(gain, when + 0.003)
   env.gain.exponentialRampToValueAtTime(0.0001, when + 0.22)
   osc.connect(env).connect(dest)
+  osc.onended = () => {
+    osc.disconnect()
+    env.disconnect()
+  }
   osc.start(when)
   osc.stop(when + 0.3)
   noiseBurst(when, dest, freq * 4, 3, gain * 0.3, 0.05)
@@ -156,6 +456,10 @@ function gong(when: number, dest: AudioNode, base = 85, gain = 0.4, decay = 4) {
     env.gain.exponentialRampToValueAtTime(g, when + 0.015 + i * 0.01)
     env.gain.exponentialRampToValueAtTime(0.0001, when + d)
     osc.connect(env).connect(dest)
+    osc.onended = () => {
+      osc.disconnect()
+      env.disconnect()
+    }
     osc.start(when)
     osc.stop(when + d + 0.1)
   })
@@ -166,6 +470,8 @@ export function playSfx(name: Sfx): void {
   try {
     const c = ready()
     if (!c || !sfxBus || muted) return
+    dipMusic(HERO_SFX[name])
+    if (playSample(name)) return
     const t = c.currentTime + 0.01
     const bus = sfxBus
     switch (name) {
@@ -202,6 +508,26 @@ export function playSfx(name: Sfx): void {
         ;[9, 7, 5, 4, 2, 0].forEach((d, i) => pluck(pentaFreq(d, 220), t + i * 0.2, bus, 0.26, 1.4))
         gong(t + 1.2, bus, 60, 0.3, 3.5)
         break
+      case 'characterComplete':
+        // Bow shot: rising creak, low thrum with a rush of air, shimmering tail.
+        noiseBurst(t, bus, 900, 6, 0.12, 0.35)
+        pluck(pentaFreq(0, 65.41), t + 0.4, bus, 0.5, 2.2)
+        noiseBurst(t + 0.4, bus, 2600, 0.7, 0.3, 0.5)
+        ;[10, 12, 14, 17].forEach((d, i) => pluck(pentaFreq(d), t + 0.5 + i * 0.07, bus, 0.14, 2.4))
+        break
+      case 'begin':
+        gong(t, bus, 65, 0.5, 5)
+        ;[0, 2, 4, 5, 7].forEach((d, i) => pluck(pentaFreq(d), t + 0.5 + i * 0.16, bus, 0.2, 2))
+        break
+      case 'bossIntro':
+        for (let i = 0; i < 10; i++) woodblock(t + 1.4 * (1 - Math.pow(1 - i / 10, 1.6)), bus, 70, 0.2 + i * 0.04)
+        gong(t + 1.5, bus, 55, 0.5, 3.5)
+        break
+      case 'finalBlow':
+        noiseBurst(t, bus, 4200, 1.2, 0.45, 0.22)
+        gong(t + 0.16, bus, 60, 0.55, 5)
+        woodblock(t + 0.16, bus, 50, 0.7)
+        break
     }
   } catch {
     // never throw from sound
@@ -228,12 +554,19 @@ const MOODS: Record<Exclude<Mood, 'off'>, MoodConfig> = {
 interface Voice {
   mood: Mood
   gain: GainNode
+  sampled?: boolean
   stop(): void
 }
 
 let voice: Voice | null = null
 
 function startMood(mood: Exclude<Mood, 'off'>): Voice | null {
+  const stream = startStreamMood(mood)
+  if (stream) return stream
+  return startSynthMood(mood)
+}
+
+function startSynthMood(mood: Exclude<Mood, 'off'>): Voice | null {
   const c = ready()
   if (!c || !musicBus) return null
   const cfg = MOODS[mood]
@@ -261,7 +594,7 @@ function startMood(mood: Exclude<Mood, 'off'>): Voice | null {
     g.gain.value = i === 0 ? 1 : 0.35
     o.connect(g).connect(droneFilter)
     o.start()
-    return o
+    return { o, g }
   })
   droneFilter.connect(droneGain).connect(gain)
   lfo.start()
@@ -301,12 +634,22 @@ function startMood(mood: Exclude<Mood, 'off'>): Voice | null {
         gain.gain.cancelScheduledValues(now)
         gain.gain.setValueAtTime(Math.max(gain.gain.value, 0.0001), now)
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.8)
-        drones.forEach((o) => o.stop(now + 2))
+        drones.forEach(({ o }) => o.stop(now + 2))
         lfo.stop(now + 2)
       } catch {
         // already stopped
       }
-      window.setTimeout(() => gain.disconnect(), 2200)
+      window.setTimeout(() => {
+        drones.forEach(({ o, g }) => {
+          o.disconnect()
+          g.disconnect()
+        })
+        lfo.disconnect()
+        lfoGain.disconnect()
+        droneFilter.disconnect()
+        droneGain.disconnect()
+        gain.disconnect()
+      }, 2200)
     },
   }
 }
@@ -314,7 +657,9 @@ function startMood(mood: Exclude<Mood, 'off'>): Voice | null {
 export function setMusic(mood: Mood): void {
   try {
     desiredMood = mood
-    if (!ready()) return
+    const c = ready()
+    if (!c) return
+    if (mood !== 'off') loadScreenSamples(c, mood)
     if (voice && voice.mood === mood) return
     voice?.stop()
     voice = null
@@ -337,6 +682,18 @@ function duck(on: boolean) {
   duckGain.gain.cancelScheduledValues(now)
   duckGain.gain.setValueAtTime(duckGain.gain.value, now)
   duckGain.gain.linearRampToValueAtTime(on ? DUCK_LEVEL : 1, now + (on ? 0.15 : 0.8))
+}
+
+// Briefly pulls the music down under a big effect, independent of the speech duck.
+function dipMusic(seconds: number | undefined) {
+  const c = ready()
+  if (!c || !heroDuck || !seconds) return
+  const now = c.currentTime
+  heroDuck.gain.cancelScheduledValues(now)
+  heroDuck.gain.setValueAtTime(heroDuck.gain.value, now)
+  heroDuck.gain.linearRampToValueAtTime(HERO_DUCK_LEVEL, now + 0.12)
+  heroDuck.gain.setValueAtTime(HERO_DUCK_LEVEL, now + seconds)
+  heroDuck.gain.linearRampToValueAtTime(1, now + seconds + 1.2)
 }
 
 function getVoices(): Promise<SpeechSynthesisVoice[]> {

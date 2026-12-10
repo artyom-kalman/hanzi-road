@@ -1,0 +1,165 @@
+{
+  "baseUrl": "https://hesutodkivswydjkbbwd.supabase.co/storage/v1/object/public/audio/sfx",
+  "version": "mxhgqxjs",
+  "clips": [
+    "tap",
+    "correct",
+    "wrong",
+    "stroke-1",
+    "stroke-2",
+    "stroke-3",
+    "characterComplete-1",
+    "characterComplete-2",
+    "characterComplete-3",
+    "begin",
+    "bossIntro",
+    "finalBlow",
+    "levelComplete",
+    "bossHit",
+    "bossWin",
+    "bossLose",
+    "travel",
+    "music-map",
+    "music-level",
+    "music-boss"
+  ],
+  "alternates": [
+    "music-map-alt",
+    "music-level-alt",
+    "music-boss-alt"
+  ],
+  "meta": {
+    "characterComplete-3": {
+      "api": "sound-generation",
+      "prompt": "A slow tense creak of a great bow being drawn, a held breath of silence, then a huge release: a low resonant plucked string thrum like the lowest string of a guqin zither struck hard, a rush of wind, and a long glittering tail of high bell-like string harmonics shimmering and fading. Cinematic, majestic, a feeling of accomplishment. No voices, no drums.",
+      "seconds": 4
+    },
+    "characterComplete-1": {
+      "api": "sound-generation",
+      "prompt": "Cinematic bow shot. A heavy wooden war bow creaks as its thick string is slowly drawn taut, a short held moment of tension, then the release: a deep resonant bowstring thrum, a rush of air as the arrow flies away, and a long shimmering ringing tail that fades. Epic adventure film sound design, weighty, satisfying, rewarding. No music, no voices, no background noise.",
+      "seconds": 4
+    },
+    "characterComplete-2": {
+      "api": "sound-generation",
+      "prompt": "Epic adventure game reward sound. One second of a taut bowstring and wooden bow limbs creaking under strain, then a powerful bow release: a deep bass twang, a fast airy arrow whoosh flying past, followed by a bright sparkling metallic shimmer that rings out and slowly fades. Punchy, heroic, close and dry. No music, no voices.",
+      "seconds": 3.5
+    },
+    "begin": {
+      "api": "sound-generation",
+      "prompt": "One deep strike on a huge Chinese temple gong with a rising orchestral swell growing underneath it, majestic and warm, the opening of an epic adventure, ending in a clean ringing fade. Cinematic film sound design, powerful and clear, close and fairly dry, no music bed, no voices, no background noise.",
+      "seconds": 4.5
+    },
+    "bossIntro": {
+      "api": "sound-generation",
+      "prompt": "A low ominous roll on large Chinese tanggu war drums that accelerates and swells, ending in one massive heavy drum hit with a deep bass boom. Menacing, the entrance of a mighty enemy. Cinematic film sound design, powerful and clear, close and fairly dry, no music bed, no voices, no background noise.",
+      "seconds": 3.5
+    },
+    "finalBlow": {
+      "api": "sound-generation",
+      "prompt": "A fast sharp steel sword slash through the air, immediately followed by a huge crashing Chinese tam-tam gong and a deep low sub-bass boom that rumbles and fades. A decisive finishing blow, epic and final. Cinematic film sound design, powerful and clear, close and fairly dry, no music bed, no voices, no background noise.",
+      "seconds": 4
+    },
+    "bossHit": {
+      "api": "sound-generation",
+      "prompt": "A heavy weapon impact: a sharp metallic clang together with one hard mallet strike on a large Chinese tam-tam gong and a short deep drum thud, punchy with a quick decay. Cinematic film sound design, powerful and clear, close and fairly dry, no music bed, no voices, no background noise.",
+      "seconds": 1.8
+    },
+    "levelComplete": {
+      "api": "sound-generation",
+      "prompt": "A victorious ancient war-horn call of two rising notes over a fast rolling war drum crescendo, ending in one big bright gong strike. Triumphant, an army taking a city. Cinematic film sound design, powerful and clear, close and fairly dry, no music bed, no voices, no background noise.",
+      "seconds": 3.5
+    },
+    "bossWin": {
+      "api": "sound-generation",
+      "prompt": "A victory sting: one thunderous hit on a huge Chinese gong and war drum together, then a fast triumphant ascending flourish on guzheng zither with bold low brass in a major pentatonic scale, ending on a bright ringing bell chord. Heroic and jubilant. Fairly dry, no voices, no background noise.",
+      "seconds": 5.5
+    },
+    "travel": {
+      "api": "sound-generation",
+      "prompt": "Four quick marching footsteps of a small troop of armoured soldiers on packed earth, armour plates clinking, with a single war drum beat on the first step. Dry, close, tight, no reverb tail, no music, no voices, no background noise.",
+      "seconds": 1.5
+    },
+    "music-level": {
+      "api": "music",
+      "prompt": "Tense ancient Chinese duel music at an insistent 100 BPM: two warriors circling each other on a training ground. A tight, dry, relentless pulse on hand drums and low frame drum from the very first second, with a sharply plucked pipa lute ostinato, short hard percussive stabs and woodblock hits, and tension that keeps rising. Rhythm and bass only: keep the midrange sparse and uncluttered, no sustained melody, no pads, no strings wash, so a spoken voice stays perfectly clear over it. Taut, alert, dangerous. Not calm, not ambient, not meditative. Instrumental only, no vocals, no choir, no spoken words. No slow intro, no fade-in, no quiet breakdown, no fade-out: the rhythm starts on the very first beat and it begins and ends at the same full intensity and tempo so it can loop seamlessly.",
+      "seconds": 75
+    },
+    "music-boss": {
+      "api": "music",
+      "prompt": "Furious all-out ancient Chinese battle music at a very fast 160 BPM. Thundering tanggu war drums hammer a relentless driving sixteenth-note rhythm from the very first second, aggressive low brass and low strings stab a fierce minor pentatonic ostinato, a shrieking suona horn and a wild erhu fiddle scream fast lines over the top, huge gongs and cymbal crashes hit the accents. Maximum energy, loud, violent, urgent, no let-up anywhere, full power from the first bar to the last. Cinematic boss fight. Instrumental only, no vocals, no choir, no spoken words. No slow intro, no fade-in, no quiet breakdown, no fade-out: the rhythm starts on the very first beat and it begins and ends at the same full intensity and tempo so it can loop seamlessly.",
+      "seconds": 72
+    },
+    "music-map": {
+      "api": "music",
+      "prompt": "Ancient Chinese war march at a steady, driving 116 BPM in 4/4: an army of warriors on the move across ancient China. Massed tanggu war drums and frame drums pound a marching ostinato on every beat from the very first second. Low strings and bold brass carry a heroic minor pentatonic theme, an erhu fiddle and a dizi bamboo flute answer over the top, cymbal and gong accents mark the phrases. Energetic, determined, heroic, constant forward momentum and purpose, strong and loud but not yet the final climax. Instrumental only, no vocals, no choir, no spoken words. No slow intro, no fade-in, no quiet breakdown, no fade-out: the rhythm starts on the very first beat and it begins and ends at the same full intensity and tempo so it can loop seamlessly.",
+      "seconds": 80
+    },
+    "correct": {
+      "api": "sound-generation",
+      "prompt": "A clean bright steel sword parry ring, immediately followed by one bright hard hit on a Chinese war drum. Sharp, victorious, short. Dry, close, tight, no reverb tail, no music, no voices, no background noise.",
+      "seconds": 1.2
+    },
+    "tap": {
+      "api": "sound-generation",
+      "prompt": "One loud, hard, sharp strike on a Chinese wooden temple block, a bright percussive crack like a sword hilt rapping a wooden scabbard, full volume, very short. Dry, close, tight, no reverb tail, no music, no voices, no background noise.",
+      "seconds": 0.5
+    },
+    "wrong": {
+      "api": "sound-generation",
+      "prompt": "A dull heavy thud of a blow landing on a wooden shield, together with one low muffled war drum hit. Blunt, dead, short. Dry, close, tight, no reverb tail, no music, no voices, no background noise.",
+      "seconds": 1
+    },
+    "stroke-1": {
+      "api": "sound-generation",
+      "prompt": "A very fast, very short steel sword slash slicing the air, a high-pitched whip-like swish with a clean bright metallic ring. Dry, close, tight, no reverb tail, no music, no voices, no background noise.",
+      "seconds": 0.5
+    },
+    "stroke-2": {
+      "api": "sound-generation",
+      "prompt": "A fast steel sword cut slicing the air, a mid-pitched swoosh ending in a clean metallic blade ring. Dry, close, tight, no reverb tail, no music, no voices, no background noise.",
+      "seconds": 0.7
+    },
+    "stroke-3": {
+      "api": "sound-generation",
+      "prompt": "A heavy broad steel sabre sweeping through the air, a lower-pitched longer whoosh with a deep clean metallic ring at the end. Dry, close, tight, no reverb tail, no music, no voices, no background noise.",
+      "seconds": 0.9
+    },
+    "bossLose": {
+      "api": "sound-generation",
+      "prompt": "A single long falling note on a deep ancient war horn, sinking in pitch, with one low heavy war drum hit underneath. Defeat on the battlefield, grim. Cinematic film sound design, powerful and clear, close and fairly dry, no music bed, no voices, no background noise.",
+      "seconds": 3
+    },
+    "music-map-alt": {
+      "api": "music",
+      "prompt": "Ancient Chinese war march at a steady, driving 116 BPM in 4/4: an army of warriors on the move across ancient China. Massed tanggu war drums and frame drums pound a marching ostinato on every beat from the very first second. Low strings and bold brass carry a heroic minor pentatonic theme, an erhu fiddle and a dizi bamboo flute answer over the top, cymbal and gong accents mark the phrases. Energetic, determined, heroic, constant forward momentum and purpose, strong and loud but not yet the final climax. Instrumental only, no vocals, no choir, no spoken words. No slow intro, no fade-in, no quiet breakdown, no fade-out: the rhythm starts on the very first beat and it begins and ends at the same full intensity and tempo so it can loop seamlessly.",
+      "seconds": 80
+    },
+    "music-level-alt": {
+      "api": "music",
+      "prompt": "Tense ancient Chinese duel music at an insistent 100 BPM: two warriors circling each other on a training ground. A tight, dry, relentless pulse on hand drums and low frame drum from the very first second, with a sharply plucked pipa lute ostinato, short hard percussive stabs and woodblock hits, and tension that keeps rising. Rhythm and bass only: keep the midrange sparse and uncluttered, no sustained melody, no pads, no strings wash, so a spoken voice stays perfectly clear over it. Taut, alert, dangerous. Not calm, not ambient, not meditative. Instrumental only, no vocals, no choir, no spoken words. No slow intro, no fade-in, no quiet breakdown, no fade-out: the rhythm starts on the very first beat and it begins and ends at the same full intensity and tempo so it can loop seamlessly.",
+      "seconds": 75
+    },
+    "music-boss-alt": {
+      "api": "music",
+      "prompt": "Furious all-out ancient Chinese battle music at a very fast 160 BPM. Thundering tanggu war drums hammer a relentless driving sixteenth-note rhythm from the very first second, aggressive low brass and low strings stab a fierce minor pentatonic ostinato, a shrieking suona horn and a wild erhu fiddle scream fast lines over the top, huge gongs and cymbal crashes hit the accents. Maximum energy, loud, violent, urgent, no let-up anywhere, full power from the first bar to the last. Cinematic boss fight. Instrumental only, no vocals, no choir, no spoken words. No slow intro, no fade-in, no quiet breakdown, no fade-out: the rhythm starts on the very first beat and it begins and ends at the same full intensity and tempo so it can loop seamlessly.",
+      "seconds": 72
+    }
+  },
+  "measured": {
+    "tap": "Measured: dur=0.50s peak=0.0dB mean=-18.7dB onset=0.00s",
+    "correct": "Measured: dur=1.20s peak=-2.5dB mean=-20.5dB onset=0.00s",
+    "wrong": "Measured: dur=1.02s peak=-4.8dB mean=-26.3dB onset=0.00s",
+    "stroke-1": "Measured: dur=0.50s peak=-1.9dB mean=-18.8dB onset=0.00s",
+    "stroke-2": "Measured: dur=0.71s peak=-0.1dB mean=-15.8dB onset=0.00s",
+    "stroke-3": "Measured: dur=0.89s peak=0.0dB mean=-17.7dB onset=0.00s",
+    "levelComplete": "Measured: dur=3.50s peak=-0.5dB mean=-13.1dB onset=0.00s",
+    "bossLose": "Measured: dur=3.01s peak=-0.2dB mean=-10.4dB onset=0.00s",
+    "travel": "Measured: dur=1.49s peak=-0.3dB mean=-17.3dB onset=0.00s",
+    "music-map": "Measured: dur=80.09s peak=-1.9dB mean=-16.5dB first2s=-16.4dB first0.5s=-14.6dB last2s=-66.0dB tempo[bpm(strength)]=58(0.20) 78(0.08) 115(0.06)",
+    "music-map-alt": "Measured: dur=80.09s peak=-1.5dB mean=-15.7dB first2s=-22.8dB first0.5s=-22.7dB last2s=-59.0dB tempo[bpm(strength)]=77(0.12) 115(0.12) 58(0.10)",
+    "music-level": "Measured: dur=75.05s peak=-1.5dB mean=-17.9dB first2s=-18.0dB first0.5s=-13.4dB last2s=-74.0dB tempo[bpm(strength)]=199(0.40) 132.5(0.28) 99.5(0.28)",
+    "music-level-alt": "Measured: dur=75.05s peak=-1.1dB mean=-19.8dB first2s=-18.6dB first0.5s=-19.2dB last2s=-32.6dB tempo[bpm(strength)]=132.5(0.36) 199(0.31) 99.5(0.30)",
+    "music-boss": "Measured: dur=72.12s peak=-1.4dB mean=-15.5dB first2s=-15.3dB first0.5s=-14.6dB last2s=-44.1dB tempo[bpm(strength)]=161.5(0.12) 79.5(0.10) 64(0.09)",
+    "music-boss-alt": "Measured: dur=72.12s peak=-1.4dB mean=-14.9dB first2s=-15.8dB first0.5s=-14.6dB last2s=-14.3dB tempo[bpm(strength)]=215(0.06) 64(0.05) 129(0.05)"
+  }
+}
