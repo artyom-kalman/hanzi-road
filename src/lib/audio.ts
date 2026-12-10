@@ -756,6 +756,15 @@ function duck(on: boolean) {
   duckGain.gain.linearRampToValueAtTime(on ? DUCK_LEVEL : 1, now + (on ? 0.15 : 0.8))
 }
 
+// Lets the narrator lower the music while it speaks and bring it back after.
+export function duckMusic(on: boolean): void {
+  try {
+    duck(on)
+  } catch {
+    // never let a duck break playback
+  }
+}
+
 // Briefly pulls the music down under a big effect, independent of the speech duck.
 function dipMusic(seconds: number | undefined) {
   const c = ready()

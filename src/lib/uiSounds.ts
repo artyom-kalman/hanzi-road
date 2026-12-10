@@ -22,6 +22,31 @@ function isDisabled(el: Element): boolean {
   return (el as HTMLButtonElement).disabled === true || el.getAttribute('aria-disabled') === 'true'
 }
 
+// Animated elements slide under a resting cursor and the browser reports that as the pointer
+// entering them. A guard is true only when the pointer itself moved since the last check.
+let moveX = Number.NaN
+let moveY = Number.NaN
+let realMoveAt = 0
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'pointermove',
+    (e) => {
+      // Moves the browser synthesizes for animation keep the same coordinates; ignore those.
+      if (e.clientX === moveX && e.clientY === moveY) return
+      moveX = e.clientX
+      moveY = e.clientY
+      realMoveAt = performance.now()
+    },
+    { passive: true, capture: true },
+  )
+}
+
+export function makeMoveGuard(): (e: { clientX: number; clientY: number }) => boolean {
+  return () => performance.now() - realMoveAt < 220
+}
+
+const hoverMoved = makeMoveGuard()
+
 export function installUiSounds(): void {
   if (installed || typeof document === 'undefined') return
   installed = true
@@ -53,7 +78,8 @@ export function installUiSounds(): void {
     'pointerover',
     (e) => {
       try {
-        if (!gestured || e.pointerType !== 'mouse') return
+        const moved = hoverMoved(e)
+        if (!gestured || e.pointerType !== 'mouse' || !moved) return
         const el = closest(e.target, HOVER_SELECTOR)
         if (!el || isDisabled(el)) return
         // Only when the pointer enters the element, not when it moves between its children.

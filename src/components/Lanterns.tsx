@@ -1,15 +1,21 @@
 import { memo } from 'react'
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import { playSfx } from '../lib/audio'
+import { makeMoveGuard } from '../lib/uiSounds'
 
 // Playback rates of the bell clip: a pentatonic scale over two octaves, one note per lantern.
 const BELL_RATES = [1, 1.122, 1.26, 1.498, 1.682, 2, 2.244, 2.52, 2.996, 3.364]
 const lastRung = new WeakMap<Element, number>()
+const lanternMoved = makeMoveGuard()
 
 // Swing the touched lantern (a damped pendulum, restarted each time) and ring its note.
 function ring(e: ReactPointerEvent<HTMLDivElement>, index: number) {
   try {
-    if (e.type === 'pointerenter' && e.pointerType !== 'mouse') return
+    if (e.type === 'pointerenter') {
+      // A swaying lantern drifting under a still cursor must not ring by itself.
+      const moved = lanternMoved(e)
+      if (e.pointerType !== 'mouse' || !moved) return
+    }
     const el = e.currentTarget
     const now = performance.now()
     if (now - (lastRung.get(el) ?? 0) < 220) return
