@@ -1,0 +1,287 @@
+/* Poster style: editorial travel poster + deep-blue monumental landscape.
+   Tokens use the --p- prefix, classes the poster- prefix. */
+
+:root {
+  --p-red: #b3211a;
+  --p-red-deep: #84140f;
+  --p-cream: #efe6d1;
+  --p-paper: #f7f1e2;
+  --p-sky: #2c8ad6;
+  --p-sky-pale: #7fbdea;
+  --p-blue-900: #0c1f42;
+  --p-blue-800: #132c5a;
+  --p-blue-700: #1d417c;
+  --p-blue-500: #3d6db0;
+  --p-blue-300: #86a8d8;
+  --p-blue-100: #cfdef2;
+  --p-gold: #f2b53a;
+  --p-orange: #e8702a;
+  --p-dawn: #f3e2a2;
+  --p-ink: #17130f;
+  --p-green: #1f6e52;
+  --p-green-deep: #124634;
+  --p-stone: #e3d6b8;
+  --p-stone-shade: #cdbd98;
+
+  --p-serif-zh: 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
+  --p-sans: 'Helvetica Neue', Helvetica, Arial, 'Noto Sans', sans-serif;
+  --p-hair: 1px;
+}
+
+.poster-root {
+  position: relative;
+  overflow: hidden;
+  background: var(--p-cream);
+  color: var(--p-ink);
+  font-family: var(--p-sans);
+}
+
+/* Giant character used as a graphic shape. Position it so the frame crops it. */
+.poster-glyph {
+  font-family: var(--p-serif-zh);
+  font-weight: 900;
+  color: var(--p-red);
+  line-height: 0.86;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Registration crosshair. Place with top/left. */
+.poster-cross {
+  position: absolute;
+  width: 23px;
+  height: 23px;
+  margin: -11px 0 0 -11px;
+  color: var(--p-ink);
+  pointer-events: none;
+}
+.poster-cross::before,
+.poster-cross::after {
+  content: '';
+  position: absolute;
+  background: currentColor;
+}
+.poster-cross::before {
+  left: 0;
+  right: 0;
+  top: 11px;
+  height: var(--p-hair);
+}
+.poster-cross::after {
+  top: 0;
+  bottom: 0;
+  left: 11px;
+  width: var(--p-hair);
+}
+.poster-cross--light {
+  color: var(--p-paper);
+}
+
+/* Hairline rule. */
+.poster-rule {
+  display: block;
+  height: var(--p-hair);
+  width: 100%;
+  border: 0;
+  margin: 0;
+  background: currentColor;
+}
+.poster-rule--v {
+  width: var(--p-hair);
+  height: 100%;
+}
+.poster-rule--short {
+  width: 56px;
+}
+
+/* Tiny wide-tracked technical label. */
+.poster-label {
+  font-family: var(--p-sans);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.7;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--p-ink);
+}
+.poster-label--light {
+  color: var(--p-paper);
+}
+.poster-label--red {
+  color: var(--p-red);
+}
+.poster-label--zh {
+  font-family: var(--p-serif-zh);
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.18em;
+  text-transform: none;
+}
+
+/* Latin lettering set as an upright vertical column. */
+.poster-vertical {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-family: var(--p-sans);
+  font-weight: 500;
+  letter-spacing: 0.38em;
+  text-transform: uppercase;
+  line-height: 1;
+  color: var(--p-ink);
+  white-space: nowrap;
+}
+
+/* Hard-edged picture panel. Put one svg inside. */
+.poster-pic {
+  position: relative;
+  overflow: hidden;
+  background: var(--p-sky);
+}
+.poster-pic > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Bold poster button. */
+.poster-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 54px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 0;
+  background: var(--p-red);
+  color: var(--p-paper);
+  font-family: var(--p-sans);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 6px 6px 0 var(--p-ink);
+  transition: transform 90ms ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+.poster-btn:hover {
+  transform: translate(-2px, -2px);
+}
+.poster-btn:active {
+  transform: translate(4px, 4px);
+}
+.poster-btn:focus-visible {
+  outline: 2px solid var(--p-ink);
+  outline-offset: 4px;
+}
+.poster-btn--ink {
+  background: var(--p-ink);
+  box-shadow: 6px 6px 0 var(--p-red);
+}
+.poster-btn__arrow {
+  font-size: 18px;
+  letter-spacing: 0;
+}
+
+/* Poster-style panel: paper, hairline frame, hard offset shadow. */
+.poster-panel {
+  position: relative;
+  background: var(--p-paper);
+  color: var(--p-ink);
+  border: var(--p-hair) solid var(--p-ink);
+  border-radius: 0;
+  box-shadow: 8px 8px 0 var(--p-red);
+  padding: 20px;
+}
+.poster-panel--blue {
+  background: var(--p-blue-900);
+  color: var(--p-paper);
+  border-color: var(--p-blue-300);
+  box-shadow: 8px 8px 0 var(--p-gold);
+}
+.poster-panel__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+  border-bottom: var(--p-hair) solid currentColor;
+}
+
+/* Warrior poses (see components/Warrior.tsx). Transform only. */
+.poster-warrior {
+  display: block;
+  overflow: visible;
+}
+.poster-warrior g {
+  transform-box: fill-box;
+}
+.poster-warrior .pw-leg {
+  transform-origin: 50% 0%;
+}
+.poster-warrior--walk .pw-leg-a {
+  animation: pw-step 0.62s ease-in-out infinite alternate;
+}
+.poster-warrior--walk .pw-leg-b {
+  animation: pw-step 0.62s ease-in-out infinite alternate-reverse;
+}
+.poster-warrior--walk .pw-upper {
+  animation: pw-bob 0.62s ease-in-out infinite alternate;
+}
+.poster-warrior--strike .pw-thrust {
+  animation: pw-thrust 0.9s cubic-bezier(0.2, 0.9, 0.2, 1) infinite;
+}
+.poster-warrior--strike .pw-cloak {
+  transform-origin: 100% 0%;
+  animation: pw-flap 0.9s ease-in-out infinite;
+}
+@keyframes pw-step {
+  from {
+    transform: rotate(-20deg);
+  }
+  to {
+    transform: rotate(20deg);
+  }
+}
+@keyframes pw-bob {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(2px);
+  }
+}
+@keyframes pw-thrust {
+  0%,
+  55%,
+  100% {
+    transform: translateY(14px);
+  }
+  18%,
+  32% {
+    transform: translateY(-16px);
+  }
+}
+@keyframes pw-flap {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(7deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .poster-btn {
+    transition: none;
+  }
+  .poster-warrior g {
+    animation: none !important;
+  }
+}

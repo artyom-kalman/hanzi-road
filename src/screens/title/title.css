@@ -1,0 +1,205 @@
+/* Title screen composition. Landscape first; re-cut for portrait below. */
+
+.pt {
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 540px;
+}
+.pt > * {
+  position: absolute;
+}
+
+.pt-sky {
+  left: 30%;
+  top: 14%;
+  width: 30%;
+  bottom: 0;
+}
+.pt-blue {
+  left: 66.5%;
+  top: 0;
+  width: 19%;
+  height: 50%;
+}
+
+.pt-g {
+  z-index: 2;
+}
+.pt-g1 {
+  left: -1.5vw;
+  top: -7vh;
+  font-size: min(47vh, 29vw);
+}
+.pt-g2 {
+  right: -2vw;
+  bottom: -8vh;
+  font-size: min(40vh, 25vw);
+}
+
+.pt-warrior {
+  z-index: 3;
+  left: 21%;
+  bottom: 3.5%;
+  height: 41%;
+}
+
+.pt-col {
+  z-index: 3;
+  right: 4.5%;
+  top: 6%;
+  font-size: min(4.2vh, 34px);
+}
+
+.pt-l1 {
+  left: 66.5%;
+  top: 54%;
+}
+.pt-l2 {
+  left: 66.5%;
+  top: 63.5%;
+}
+.pt-l3 {
+  left: 4%;
+  top: 47%;
+}
+.pt-l4 {
+  z-index: 3;
+  left: calc(30% + 14px);
+  top: calc(14% + 12px);
+  display: none;
+}
+.pt-lab {
+  display: grid;
+  gap: 6px;
+}
+
+.pt-copy {
+  z-index: 4;
+  left: 4%;
+  bottom: 6.5%;
+  width: 17%;
+  min-width: 212px;
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.pt-copy h1 {
+  margin: 0;
+  font-family: var(--p-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--p-red);
+}
+.pt-copy p {
+  margin: 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.18;
+  color: var(--p-ink);
+}
+.pt-btn {
+  width: 100%;
+}
+.pt-count {
+  opacity: 0.8;
+  font-weight: 500;
+}
+
+.pt-x1 { left: 30%; top: 14%; }
+.pt-x2 { left: 60%; top: 14%; }
+.pt-x3 { left: 66.5%; top: 50%; }
+.pt-x4 { left: 85.5%; top: 50%; }
+.pt-x5 { left: 4%; top: 44%; }
+.pt-x6 { left: 93%; top: 68%; }
+.pt-rv {
+  left: 63.25%;
+  top: 6%;
+  height: 40%;
+  opacity: 0.6;
+}
+
+/* Portrait re-cut */
+@media (max-aspect-ratio: 1/1), (max-width: 700px) {
+  .pt-g1 {
+    left: -5vw;
+    top: -8vw;
+    font-size: 58vw;
+  }
+  .pt-sky {
+    left: 0;
+    top: 21%;
+    width: 70%;
+    bottom: auto;
+    height: 41%;
+  }
+  .pt-blue {
+    left: 74%;
+    top: 24%;
+    width: auto;
+    right: 0;
+    height: 19%;
+  }
+  .pt-col {
+    left: 82%;
+    right: auto;
+    top: 45.500%;
+    font-size: 13px;
+  }
+  .pt-g2 {
+    right: -5vw;
+    bottom: auto;
+    top: 61.500%;
+    font-size: 46vw;
+  }
+  .pt-warrior {
+    left: -3%;
+    bottom: auto;
+    top: 38%;
+    height: 27%;
+  }
+  .pt-l1 {
+    left: 74%;
+    top: 21%;
+    transform: translateY(-100%);
+    padding-bottom: 6px;
+  }
+  .pt-l1 .pt-hide,
+  .pt-l2,
+  .pt-rv,
+  .pt-x5,
+  .pt-x6 {
+    display: none;
+  }
+  .pt-l3 {
+    left: 5%;
+    top: 64%;
+  }
+  .pt-x1 { left: 70%; top: 21%; }
+  .pt-x2 { left: 70%; top: 62%; }
+  .pt-x3 { left: 74%; top: 43%; }
+  .pt-x4 { left: 94%; top: 45.500%; }
+  .pt-copy {
+    left: 5%;
+    right: 5%;
+    width: auto;
+    bottom: 22px;
+    gap: 12px;
+  }
+  .pt-copy p {
+    font-size: 18px;
+    max-width: 62%;
+  }
+}
+
+@media (max-height: 620px) and (min-aspect-ratio: 1/1) {
+  .pt-copy p {
+    font-size: 17px;
+  }
+  .pt-l3 {
+    display: none;
+  }
+}
