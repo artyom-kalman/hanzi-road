@@ -1,0 +1,153 @@
+/*
+  Hanzi Road design tokens. Screens only read the variables below.
+  Style: ink-wash scroll. Warm rice paper, black ink, one red seal accent.
+
+  GLOBAL UTILITY CLASSES (defined in src/index.css)
+  -------------------------------------------------
+  Surfaces
+    .ink-paper          full rice-paper background with grain (use on a screen root)
+    .ink-wash           adds faint ink-wash mountains along the bottom of a positioned box
+    .ink-panel          paper card with a hand-drawn ink border and soft shadow
+    .ink-scroll         hanging-scroll panel: wooden rods top and bottom, paper between
+  Type
+    .ink-title          brush-lettered heading (display font)
+    .ink-hanzi          a big single character (hanzi font, heavy)
+    .ink-pinyin         pinyin line (italic, tracked)
+    .ink-muted          soft secondary text
+    .ink-vertical       vertical Chinese text, top to bottom
+    .ink-tone-1 … .ink-tone-5   text colour for a tone (also set --tone to that colour)
+  Controls
+    .ink-btn            brush-stroke button (ink fill)
+    .ink-btn--seal      red primary variant
+    .ink-btn--ghost     outlined, paper-filled variant
+    .ink-btn--sm        compact size
+    .ink-chip           small rounded tag / pill
+    .ink-bar            progress / hp / timer track; set --value: 0..1 on it
+                        modifiers: .ink-bar--seal, .ink-bar--jade, .ink-bar--gold
+  Ornaments
+    .ink-seal           red seal stamp, square, white carved text (put 1 to 4 hanzi inside)
+    .ink-seal--round    round variant;  .ink-seal--sm / .ink-seal--lg sizes
+    .ink-seal--hollow   red outline with red text (yang-style seal)
+    .ink-divider        brush-stroke horizontal rule (works on <hr> or <div>)
+    .ink-underline      brush-stroke underline under inline text
+  Motion
+    .ink-fade-in        rise and fade in
+    .ink-stamp-in       seal slams down (use on .ink-seal when awarding)
+    .ink-bleed-in       ink bleeding into paper (blur to sharp), good for a hanzi reveal
+    .ink-shake          wrong-answer shake
+    .ink-pulse          slow breathing glow, for the current map node
+*/
+:root {
+  /* Core palette (original names, keep) */
+  --paper: #f3ead8;
+  --paper-deep: #e6d8bc;
+  --ink: #1c1814;
+  --ink-soft: #5a4f43;
+  --seal: #b3261e;
+  --gold: #b8892b;
+  --jade: #3f7d6a;
+  --font-display: 'Ma Shan Zheng', 'Noto Serif SC', serif;
+  --font-hanzi: 'Noto Serif SC', 'Songti SC', serif;
+  --font-body: 'Cormorant Garamond', Georgia, serif;
+  --radius: 6px;
+
+  /* Extended palette */
+  --paper-light: #faf4e6;
+  --paper-shade: #d8c7a4;
+  --ink-faint: #8f8272;
+  --ink-wash: rgba(28, 24, 20, 0.08);
+  --ink-wash-strong: rgba(28, 24, 20, 0.16);
+  --ink-line: rgba(28, 24, 20, 0.22);
+  --seal-deep: #8c1a14;
+  --seal-soft: #d9645a;
+  --seal-wash: rgba(179, 38, 30, 0.12);
+  --gold-soft: #d9b968;
+  --gold-wash: rgba(184, 137, 43, 0.16);
+  --jade-deep: #2c5c4d;
+  --jade-wash: rgba(63, 125, 106, 0.14);
+  --indigo: #2f5d8a;
+  --plum: #7a3b78;
+  --wood: #5b3a24;
+  --wood-light: #8a5c3a;
+
+  /* Semantic */
+  --success: var(--jade);
+  --danger: var(--seal);
+  --locked: #a79a86;
+
+  /* Tones 1 to 5 (5 = neutral) */
+  --tone-1: #b3261e; /* high level: seal red */
+  --tone-2: #3f7d6a; /* rising: jade */
+  --tone-3: #2f5d8a; /* dipping: indigo */
+  --tone-4: #7a3b78; /* falling: plum */
+  --tone-5: #7d7266; /* neutral: grey ink */
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --gutter: clamp(16px, 4vw, 32px);
+  --content-width: 720px;
+
+  /* Type scale */
+  --text-xs: 0.8rem;
+  --text-sm: 0.95rem;
+  --text-md: 1.125rem;
+  --text-lg: 1.375rem;
+  --text-xl: 1.75rem;
+  --text-2xl: clamp(2rem, 6vw, 2.75rem);
+  --text-hanzi: clamp(6rem, 34vw, 11rem);
+
+  /* Radii */
+  --radius-sm: 3px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+  /* Uneven corners that read as a hand-drawn brush outline */
+  --radius-brush: 255px 14px 225px 14px / 14px 225px 14px 255px;
+  --radius-brush-alt: 14px 225px 14px 255px / 255px 14px 225px 14px;
+
+  /* Borders */
+  --border-ink: 2px solid var(--ink);
+  --border-hair: 1px solid var(--ink-line);
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(60, 40, 15, 0.14);
+  --shadow-md: 0 2px 4px rgba(60, 40, 15, 0.1), 0 8px 20px rgba(60, 40, 15, 0.12);
+  --shadow-lg: 0 4px 8px rgba(60, 40, 15, 0.1), 0 20px 44px rgba(60, 40, 15, 0.2);
+  --shadow-inset: inset 0 0 40px rgba(120, 90, 40, 0.12);
+  --shadow-press: 0 1px 0 rgba(28, 24, 20, 0.5);
+
+  /* Easing and timing */
+  --ease-brush: cubic-bezier(0.22, 1, 0.36, 1); /* fast start, long settle, like lifting a brush */
+  --ease-stamp: cubic-bezier(0.34, 1.56, 0.64, 1); /* overshoot, for seals */
+  --ease-ink: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 140ms;
+  --dur-med: 320ms;
+  --dur-slow: 700ms;
+
+  /* Textures (pure CSS / inline SVG, no image files) */
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35  0 0 0 0 0.25  0 0 0 0 0.1  0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+  --paper-fibers: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.4' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.4  0 0 0 0 0.3  0 0 0 0 0.15  0 0 0 0.5 -0.22'/%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23f)'/%3E%3C/svg%3E");
+  --paper-texture: var(--paper-grain), var(--paper-fibers),
+    radial-gradient(ellipse at 20% 10%, rgba(255, 250, 235, 0.7), transparent 55%),
+    radial-gradient(ellipse at 85% 90%, rgba(190, 160, 110, 0.28), transparent 60%);
+
+  /* Distant ink-wash mountains, anchor to the bottom of a box */
+  --wash-mountains: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 260' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cfilter id='b'%3E%3CfeGaussianBlur stdDeviation='5'/%3E%3C/filter%3E%3C/defs%3E%3Cg fill='%231c1814' filter='url(%23b)'%3E%3Cpath opacity='.07' d='M0 260V150l90-60 70 50 110-110 90 90 80-50 120 100 100-130 110 120 90-60 120 90 90-70 130 80v210z'/%3E%3Cpath opacity='.1' d='M0 260v-60l120-70 90 60 130-90 100 80 150-70 110 90 140-110 120 100 110-50 130 70v50z'/%3E%3C/g%3E%3C/svg%3E");
+
+  /* Brush strokes: a horizontal stroke in ink, and one in seal red */
+  --brush-stroke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 12' preserveAspectRatio='none'%3E%3Cpath fill='%231c1814' d='M2 7c30-4 60-5 98-4 50 1 90-2 130-1 28 0 50 1 68 3 1 2-1 3-4 3-40-1-80 1-120 2-52 1-100-1-140 2-14 1-26 2-31 0-2-2-2-4-1-5z'/%3E%3C/svg%3E");
+  --brush-stroke-seal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 12' preserveAspectRatio='none'%3E%3Cpath fill='%23b3261e' d='M2 7c30-4 60-5 98-4 50 1 90-2 130-1 28 0 50 1 68 3 1 2-1 3-4 3-40-1-80 1-120 2-52 1-100-1-140 2-14 1-26 2-31 0-2-2-2-4-1-5z'/%3E%3C/svg%3E");
+
+  /* Worn patches for the seal stamp (used as a mask) */
+  --seal-wear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.9'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23w)'/%3E%3C/svg%3E");
+
+  /* Seal stamp */
+  --seal-size: 3.25rem;
+  --seal-text: #fff4e4;
+}

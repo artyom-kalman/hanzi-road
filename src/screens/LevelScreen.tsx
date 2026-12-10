@@ -1,0 +1,147 @@
+import { useEffect, useRef, useState } from 'react'
+import type { ScreenProps } from '../game/types'
+import { api } from '../lib/api'
+import { isMuted, playSfx, setMusic, setMuted, stopSpeech, unlockAudio } from '../lib/audio'
+import Arrive from './level/Arrive'
+import Meet from './level/Meet'
+import Recall from './level/Recall'
+import Trace from './level/Trace'
+import './level/level.css'
+
+type Step = 'meet' | 'trace' | 'recall' | 'arrive'
+
+const STEPS: { id: Step; zh: string; en: string }[] = [
+  { id: 'meet', zh: '见', en: 'Meet' },
+  { id: 'trace', zh: '写', en: 'Write' },
+  { id: 'recall', zh: '忆', en: 'Recall' },
+  { id: 'arrive', zh: '到', en: 'Arrive' },
+]
+
+function scoreStars(traceMistakes: number, recallCorrect: number): 1 | 2 | 3 {
+  if (traceMistakes <= 1 && recallCorrect === 3) return 3
+  if (traceMistakes <= 4 && recallCorrect >= 2) return 2
+  return 1
+}
+
+export default function LevelScreen({ content, levelId, navigate, onProgress }: ScreenProps & { levelId: string }) {
+  const level = content.levels.find((l) => l.id === levelId)
+  const city = level ? content.cities.find((c) => c.id === level.cityId) : undefined
+
+  const [run, setRun] = useState(0)
+  const [step, setStep] = useState<Step>('meet')
+  const [traceMistakes, setTraceMistakes] = useState(0)
+  const [stars, setStars] = useState<1 | 2 | 3>(1)
+  const [saving, setSaving] = useState(false)
+  const [muted, setMutedState] = useState(isMuted)
+  const savedRun = useRef<number | null>(null)
+
+  useEffect(() => {
+    setMusic('level')
+    return () => stopSpeech()
+  }, [])
+
+  useEffect(() => {
+    stopSpeech()
+  }, [step, run])
+
+  useEffect(() => {
+    if (step !== 'arrive' || !level || savedRun.current === run) return
+    savedRun.current = run
+    setSaving(true)
+    api
+      .completeLevel(level.id, stars)
+      .then(onProgress)
+      .catch(() => {})
+      .finally(() => setSaving(false))
+  }, [step, run, level, stars, onProgress])
+
+  const toMap = () => {
+    playSfx('tap')
+    stopSpeech()
+    navigate({ name: 'map' })
+  }
+
+  if (!level) {
+    return (
+      <main className="level-screen">
+        <p className="level-step-title">This road leads nowhere.</p>
+        <button type="button" className="level-btn level-btn-primary" onClick={() => navigate({ name: 'map' })}>
+          Back to the map
+        </button>
+      </main>
+    )
+  }
+
+  const stepIndex = STEPS.findIndex((s) => s.id === step)
+
+  return (
+    <main className="level-screen" onPointerDown={unlockAudio}>
+      <nav className="level-topbar">
+        <button type="button" className="level-btn level-btn-quiet level-back" onClick={toMap}>
+          ← Map
+        </button>
+        <ol className="level-steps" aria-label="Progress">
+          {STEPS.map((s, i) => (
+            <li
+              key={s.id}
+              className={`level-steps-item${i === stepIndex ? ' is-current' : ''}${i < stepIndex ? ' is-done' : ''}`}
+              aria-current={i === stepIndex ? 'step' : undefined}
+            >
+              <span className="level-steps-zh">{s.zh}</span>
+              <span className="level-steps-en">{s.en}</span>
+            </li>
+          ))}
+        </ol>
+        <button
+          type="button"
+          className="level-btn level-btn-quiet level-mute"
+          aria-pressed={muted}
+          aria-label={muted ? 'Unmute' : 'Mute'}
+          onClick={() => {
+            setMuted(!muted)
+            setMutedState(!muted)
+          }}
+        >
+          {muted ? '🔇' : '🔊'}
+        </button>
+      </nav>
+
+      <div className="level-body" key={`${run}-${step}`}>
+        {step === 'meet' && <Meet level={level} city={city} onNext={() => setStep('trace')} />}
+        {step === 'trace' && (
+          <Trace
+            level={level}
+            onDone={(m) => {
+              setTraceMistakes(m)
+              setStep('recall')
+            }}
+          />
+        )}
+        {step === 'recall' && (
+          <Recall
+            level={level}
+            levels={content.levels}
+            onDone={(correct) => {
+              setStars(scoreStars(traceMistakes, correct))
+              setStep('arrive')
+            }}
+          />
+        )}
+        {step === 'arrive' && (
+          <Arrive
+            level={level}
+            city={city}
+            stars={stars}
+            saving={saving}
+            onContinue={toMap}
+            onAgain={() => {
+              setTraceMistakes(0)
+              setRun((r) => r + 1)
+              setStep('meet')
+            }}
+          />
+        )}
+      </div>
+    </main>
+  )
+}

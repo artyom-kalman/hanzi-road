@@ -1,0 +1,621 @@
+/* Level screen. All classes are prefixed `level-`; colours come from theme.css tokens. */
+
+.level-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: 12px 16px 40px;
+  color: var(--ink, #1c1814);
+  font-family: var(--font-body, Georgia, serif);
+  background: var(--wash-mountains, none) bottom / 100% 160px no-repeat, var(--paper-texture, none), var(--paper, #f3ead8);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.level-topbar {
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.level-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 4px;
+}
+
+.level-steps-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 44px;
+  padding: 2px 4px;
+  color: var(--ink-soft, #5a4f43);
+  opacity: 0.5;
+  transition: opacity 0.3s;
+}
+
+.level-steps-item.is-done {
+  opacity: 0.8;
+}
+
+.level-steps-item.is-current {
+  opacity: 1;
+  color: var(--seal, #b3261e);
+}
+
+.level-steps-zh {
+  font-family: var(--font-display, serif);
+  font-size: 1.35rem;
+  line-height: 1.1;
+}
+
+.level-steps-item.is-current .level-steps-zh {
+  border-bottom: 2px solid currentColor;
+}
+
+.level-steps-en {
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.level-body {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  justify-content: center;
+}
+
+.level-step {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding-top: 12px;
+  animation: level-fade-in 0.5s ease both;
+}
+
+.level-step-title {
+  font-family: var(--font-display, serif);
+  font-weight: 400;
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  margin: 0;
+  padding-bottom: 6px;
+  background: var(--brush-stroke-seal, none) center bottom / 70% 6px no-repeat;
+}
+
+/* Buttons */
+.level-btn {
+  font: inherit;
+  font-size: 1rem;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: var(--radius, 6px);
+  border: 1px solid color-mix(in srgb, var(--ink, #1c1814) 35%, transparent);
+  background: color-mix(in srgb, var(--paper, #f3ead8) 70%, white);
+  color: var(--ink, #1c1814);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.1s, background 0.2s;
+}
+
+.level-btn:hover {
+  background: var(--paper-deep, #e6d8bc);
+}
+
+.level-btn:active {
+  transform: translateY(1px);
+}
+
+.level-btn:focus-visible,
+.level-option:focus-visible {
+  outline: 2px solid var(--seal, #b3261e);
+  outline-offset: 2px;
+}
+
+.level-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.level-btn-primary {
+  background: var(--ink, #1c1814);
+  color: var(--paper, #f3ead8);
+  border-color: var(--ink, #1c1814);
+}
+
+.level-btn-primary:hover {
+  background: color-mix(in srgb, var(--ink, #1c1814) 85%, var(--seal, #b3261e));
+}
+
+.level-btn-quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink-soft, #5a4f43);
+}
+
+.level-mute {
+  font-size: 1.1rem;
+  padding: 8px 10px;
+}
+
+.level-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+/* Meet */
+.level-titlecard {
+  animation: level-fade-in 0.9s ease both;
+}
+
+.level-kicker {
+  margin: 0;
+  font-size: 0.85rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-soft, #5a4f43);
+}
+
+.level-city {
+  margin: 2px 0 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-weight: 400;
+}
+
+.level-city-zh {
+  font-family: var(--font-display, serif);
+  font-size: clamp(2rem, 9vw, 2.8rem);
+  color: var(--seal, #b3261e);
+}
+
+.level-city-en {
+  font-size: clamp(1.4rem, 5vw, 1.8rem);
+}
+
+.level-city-pinyin {
+  margin: 0;
+  font-style: italic;
+  color: var(--ink-soft, #5a4f43);
+}
+
+.level-paper {
+  position: relative;
+  flex: none;
+  background: var(--paper-grain, none), var(--paper-light, #faf4e6);
+  box-shadow: var(--shadow-md, 0 10px 24px -14px rgba(28, 24, 20, 0.45));
+  border-radius: 2px;
+}
+
+.level-paper-trace {
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.level-paper-trace.is-done {
+  animation: level-glow 1.2s ease;
+}
+
+.level-grid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.level-grid line {
+  stroke: color-mix(in srgb, var(--seal, #b3261e) 30%, transparent);
+  stroke-width: 0.4;
+  stroke-dasharray: 2 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.level-grid-border {
+  fill: none;
+  stroke: color-mix(in srgb, var(--seal, #b3261e) 55%, transparent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.level-writer {
+  position: absolute;
+  inset: 0;
+}
+
+.level-writer svg {
+  display: block;
+}
+
+.level-fallback-char {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-hanzi, serif);
+  font-size: 9rem;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.level-fallback-ghost {
+  color: color-mix(in srgb, var(--ink, #1c1814) 25%, transparent);
+}
+
+.level-reveal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.6s, transform 0.6s;
+}
+
+.level-reveal.is-shown {
+  opacity: 1;
+  transform: none;
+}
+
+.level-pinyin {
+  margin: 0;
+  font-size: 2rem;
+  font-style: italic;
+}
+
+.level-meaning {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.level-mnemonic {
+  margin: 4px 0 0;
+  max-width: 34ch;
+  font-size: 1.05rem;
+  color: var(--ink-soft, #5a4f43);
+}
+
+/* Tone contour */
+.level-tone {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.level-tone-svg {
+  width: 120px;
+  height: 74px;
+}
+
+.level-tone-rule {
+  stroke: color-mix(in srgb, var(--ink, #1c1814) 12%, transparent);
+  stroke-width: 0.6;
+}
+
+.level-tone-ghost {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ink, #1c1814) 12%, transparent);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.level-tone-path {
+  fill: none;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: level-tone-draw 0.9s ease-out forwards;
+}
+
+.level-tone figcaption {
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+}
+
+/* Trace */
+.level-hintline {
+  margin: 0;
+  min-height: 1.4em;
+  color: var(--ink-soft, #5a4f43);
+}
+
+.level-trace-meta {
+  display: flex;
+  gap: 18px;
+  font-size: 0.95rem;
+  color: var(--ink-soft, #5a4f43);
+}
+
+/* Recall */
+.level-recall-count {
+  margin: 0;
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft, #5a4f43);
+}
+
+.level-prompt {
+  min-height: 96px;
+  display: grid;
+  place-items: center;
+}
+
+.level-prompt-hanzi {
+  font-family: var(--font-hanzi, serif);
+  font-size: 5rem;
+  line-height: 1;
+}
+
+.level-prompt-meaning {
+  font-size: 1.8rem;
+  font-style: italic;
+}
+
+.level-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+  max-width: 380px;
+}
+
+.level-option {
+  font: inherit;
+  font-size: 1.15rem;
+  min-height: 64px;
+  padding: 8px;
+  border-radius: var(--radius, 6px);
+  border: 1px solid color-mix(in srgb, var(--ink, #1c1814) 25%, transparent);
+  background: color-mix(in srgb, var(--paper, #f3ead8) 55%, white);
+  color: var(--ink, #1c1814);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.2s, opacity 0.2s, transform 0.1s;
+}
+
+.level-options.is-hanzi .level-option {
+  font-family: var(--font-hanzi, serif);
+  font-size: 2.4rem;
+  min-height: 84px;
+}
+
+.level-option:hover:not(:disabled) {
+  background: var(--paper-deep, #e6d8bc);
+}
+
+.level-option:disabled {
+  cursor: default;
+}
+
+.level-option.is-right {
+  background: color-mix(in srgb, var(--jade, #3f7d6a) 22%, white);
+  border-color: var(--jade, #3f7d6a);
+  color: var(--ink, #1c1814);
+}
+
+.level-option.is-wrong {
+  background: color-mix(in srgb, var(--seal, #b3261e) 18%, white);
+  border-color: var(--seal, #b3261e);
+  animation: level-shake 0.35s;
+}
+
+.level-option.is-dim {
+  opacity: 0.45;
+}
+
+.level-recall-feedback {
+  flex-direction: column;
+  align-items: center;
+  min-height: 96px;
+}
+
+.level-recall-feedback p {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.level-feedback-good {
+  color: var(--jade, #3f7d6a);
+}
+
+.level-feedback-bad {
+  color: var(--seal, #b3261e);
+}
+
+/* Arrive */
+.level-stars {
+  display: flex;
+  gap: 8px;
+  font-size: 2.4rem;
+  line-height: 1;
+}
+
+.level-star {
+  color: color-mix(in srgb, var(--ink, #1c1814) 15%, transparent);
+}
+
+.level-star.is-on {
+  color: var(--gold, #b8892b);
+  animation: level-pop 0.5s ease both;
+}
+
+.level-arrive-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding: 16px;
+}
+
+.level-seal {
+  width: 104px;
+  height: 104px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm, 3px);
+  background: var(--seal, #b3261e);
+  color: var(--seal-text, #fff4e4);
+  -webkit-mask-image: var(--seal-wear, none);
+  mask-image: var(--seal-wear, none);
+  mask-size: 120px 120px;
+  box-shadow: inset 0 0 0 3px var(--seal-text, #fff4e4), inset 0 0 0 6px var(--seal, #b3261e);
+  font-family: var(--font-display, serif);
+  font-size: 3rem;
+  line-height: 1;
+  transform: rotate(-6deg) scale(1.8);
+  opacity: 0;
+}
+
+.level-seal.is-stamped {
+  animation: level-stamp 0.45s var(--ease-stamp, cubic-bezier(0.34, 1.56, 0.64, 1)) forwards;
+}
+
+.level-seal-city {
+  font-size: 1rem;
+  margin-top: 4px;
+  letter-spacing: 0.1em;
+}
+
+.level-word {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.level-word p {
+  margin: 0;
+}
+
+.level-word-hanzi {
+  font-family: var(--font-hanzi, serif);
+  font-size: 2.6rem;
+  line-height: 1.1;
+}
+
+.level-word-pinyin {
+  font-style: italic;
+  font-size: 1.2rem;
+}
+
+.level-word-meaning {
+  color: var(--ink-soft, #5a4f43);
+  margin-bottom: 6px !important;
+}
+
+.level-fact {
+  max-width: 40ch;
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 1.05rem;
+  border-top: 1px solid color-mix(in srgb, var(--ink, #1c1814) 20%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--ink, #1c1814) 20%, transparent);
+}
+
+@keyframes level-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes level-tone-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes level-stamp {
+  0% {
+    opacity: 0;
+    transform: rotate(-14deg) scale(1.8);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(-5deg) scale(0.94);
+  }
+  100% {
+    opacity: 0.92;
+    transform: rotate(-6deg) scale(1);
+  }
+}
+
+@keyframes level-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+@keyframes level-shake {
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes level-glow {
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--gold, #b8892b) 40%, transparent);
+  }
+}
+
+@media (max-width: 420px) {
+  .level-screen {
+    padding: 8px 12px 32px;
+  }
+  .level-steps-item {
+    min-width: 40px;
+  }
+  .level-back {
+    padding: 8px 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .level-step,
+  .level-titlecard,
+  .level-star.is-on,
+  .level-option.is-wrong,
+  .level-paper-trace.is-done {
+    animation: none;
+  }
+  .level-reveal {
+    transition: none;
+  }
+  .level-tone-path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .level-seal.is-stamped {
+    animation: none;
+    opacity: 0.92;
+    transform: rotate(-6deg);
+  }
+}

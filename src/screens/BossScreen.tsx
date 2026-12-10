@@ -1,0 +1,430 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { Level, ScreenProps } from '../game/types'
+import { api } from '../lib/api'
+import { playSfx, setMusic, speak, unlockAudio } from '../lib/audio'
+import BossFigure from './boss/BossFigure'
+import Leaderboard from './boss/Leaderboard'
+import { buildPool, makeQuestion, multiplierFor, type Question } from './boss/questions'
+import './boss/boss.css'
+
+const MAX_HEARTS = 3
+const CORRECT_PAUSE_MS = 650
+const WRONG_PAUSE_MS = 1500
+const END_PAUSE_MS = 900
+
+type Phase = 'intro' | 'fight' | 'won' | 'lost'
+
+interface Fight {
+  hp: number
+  hearts: number
+  score: number
+  combo: number
+  question: Question
+  deadline: number
+  // Set while the answer is being revealed; input is locked.
+  feedback: { chosen: number | null; correct: boolean; gained: number } | null
+  wrongIds: string[]
+  hitKey: number
+  hurtKey: number
+}
+
+const PROMPTS: Record<Question['kind'], string> = {
+  charToMeaning: 'What does this character mean?',
+  meaningToChar: 'Which character means…',
+  soundToChar: 'Which character do you hear?',
+  charToPinyin: 'How is this character read?',
+}
+
+export default function BossScreen({ content, player, navigate, onProgress, routeId }: ScreenProps & { routeId: string }) {
+  const route = content.routes.find((r) => r.id === routeId)
+  const boss = route?.boss
+  const city = boss ? content.cities.find((c) => c.id === boss.cityId) : undefined
+  const pool = useMemo(() => (route ? buildPool(content, route) : []), [content, route])
+
+  const [phase, setPhase] = useState<Phase>('intro')
+  const [fight, setFight] = useState<Fight | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  const fightRef = useRef<Fight | null>(null)
+  fightRef.current = fight
+  const timers = useRef(new Set<number>())
+  const submitted = useRef(false)
+  const questionKey = useRef(0)
+
+  const later = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timers.current.delete(id)
+      fn()
+    }, ms)
+    timers.current.add(id)
+  }, [])
+
+  useEffect(() => {
+    setMusic('boss')
+    const pending = timers.current
+    return () => {
+      pending.forEach((id) => window.clearTimeout(id))
+      pending.clear()
+    }
+  }, [])
+
+  const nextQuestion = useCallback(
+    (lastLevelId: string | null) => {
+      questionKey.current += 1
+      return makeQuestion(questionKey.current, pool, content.levels, lastLevelId)
+    },
+    [pool, content.levels],
+  )
+
+  const start = () => {
+    if (!boss || pool.length === 0) return
+    unlockAudio()
+    playSfx('tap')
+    submitted.current = false
+    const first: Fight = {
+      hp: boss.hp,
+      hearts: MAX_HEARTS,
+      score: 0,
+      combo: 0,
+      question: nextQuestion(null),
+      deadline: Date.now() + boss.secondsPerQuestion * 1000,
+      feedback: null,
+      wrongIds: [],
+      hitKey: 0,
+      hurtKey: 0,
+    }
+    setFight(first)
+    setNow(Date.now())
+    setPhase('fight')
+  }
+
+  const finish = useCallback(
+    (won: boolean, score: number) => {
+      if (!boss || submitted.current) return
+      submitted.current = true
+      playSfx(won ? 'bossWin' : 'bossLose')
+      api
+        .submitBossResult(boss.id, { score, won })
+        .then(onProgress)
+        .catch(() => {
+          // offline or failed: the result screen still works
+        })
+      later(() => setPhase(won ? 'won' : 'lost'), END_PAUSE_MS)
+    },
+    [boss, onProgress, later],
+  )
+
+  const answer = useCallback(
+    (chosen: number | null) => {
+      const current = fightRef.current
+      if (!boss || !current || current.feedback) return
+      const correct = chosen === current.question.correctIndex
+      const secondsLeft = Math.max(0, (current.deadline - Date.now()) / 1000)
+      let next: Fight
+      if (correct) {
+        const combo = current.combo + 1
+        const timeBonus = Math.round((secondsLeft / boss.secondsPerQuestion) * 100)
+        const gained = Math.round((100 + timeBonus) * multiplierFor(combo))
+        next = {
+          ...current,
+          hp: current.hp - 1,
+          score: current.score + gained,
+          combo,
+          feedback: { chosen, correct, gained },
+          hitKey: current.hitKey + 1,
+        }
+        playSfx('bossHit')
+      } else {
+        const id = current.question.level.id
+        next = {
+          ...current,
+          hearts: current.hearts - 1,
+          combo: 0,
+          feedback: { chosen, correct, gained: 0 },
+          wrongIds: current.wrongIds.includes(id) ? current.wrongIds : [...current.wrongIds, id],
+          hurtKey: current.hurtKey + 1,
+        }
+        playSfx('wrong')
+      }
+      fightRef.current = next
+      setFight(next)
+
+      if (next.hp <= 0) return finish(true, next.score)
+      if (next.hearts <= 0) {
+        // Let the player see the revealed answer before the defeat.
+        later(() => finish(false, next.score), WRONG_PAUSE_MS - END_PAUSE_MS)
+        return
+      }
+      later(
+        () => {
+          const latest = fightRef.current
+          if (!latest) return
+          const advanced: Fight = {
+            ...latest,
+            question: nextQuestion(latest.question.level.id),
+            deadline: Date.now() + boss.secondsPerQuestion * 1000,
+            feedback: null,
+          }
+          fightRef.current = advanced
+          setFight(advanced)
+          setNow(Date.now())
+        },
+        correct ? CORRECT_PAUSE_MS : WRONG_PAUSE_MS,
+      )
+    },
+    [boss, finish, later, nextQuestion],
+  )
+
+  // Countdown tick and timeout.
+  const activeKey = phase === 'fight' && fight && !fight.feedback ? fight.question.key : null
+  const deadline = fight?.deadline ?? 0
+  useEffect(() => {
+    if (activeKey === null) return
+    const id = window.setInterval(() => {
+      const t = Date.now()
+      setNow(t)
+      if (t >= deadline) answer(null)
+    }, 100)
+    return () => window.clearInterval(id)
+  }, [activeKey, deadline, answer])
+
+  // Speak sound questions as they appear.
+  const soundLevel = fight && fight.question.kind === 'soundToChar' && !fight.feedback ? fight.question.level : null
+  const soundKey = soundLevel ? fight?.question.key : null
+  useEffect(() => {
+    if (soundLevel && soundKey != null) void speak(soundLevel).catch(() => {})
+    // speak once per question
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [soundKey])
+
+  // Keys 1–4 pick an option.
+  useEffect(() => {
+    if (phase !== 'fight') return
+    const onKey = (e: KeyboardEvent) => {
+      const n = Number(e.key)
+      if (n >= 1 && n <= 4 && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const options = fightRef.current?.question.options.length ?? 0
+        if (n <= options) {
+          e.preventDefault()
+          answer(n - 1)
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [phase, answer])
+
+  const back = () => navigate({ name: 'map' })
+
+  if (!route || !boss) {
+    return (
+      <main className="boss-screen boss-screen-missing">
+        <p>This road leads nowhere.</p>
+        <button className="boss-btn" onClick={back}>
+          Back to the map
+        </button>
+      </main>
+    )
+  }
+
+  const tint = { ['--boss-tint' as string]: route.color }
+
+  if (phase === 'intro') {
+    return (
+      <main className="boss-screen boss-intro" style={tint}>
+        <button className="boss-back" onClick={back} aria-label="Back to the map">
+          ← Map
+        </button>
+        <div className="boss-intro-stage">
+          <BossFigure color={route.color} nameZh={boss.nameZh} className="boss-figure-enter" />
+          <div className="boss-intro-text">
+            <p className="boss-intro-city">
+              {city ? (
+                <>
+                  Guarding <span lang="zh">{city.nameZh}</span> {city.name}
+                </>
+              ) : (
+                route.name
+              )}
+            </p>
+            <h1 className="boss-intro-name">
+              <span className="boss-intro-zh" lang="zh">
+                {boss.nameZh}
+              </span>
+              <span className="boss-intro-en">{boss.name}</span>
+            </h1>
+            <p className="boss-intro-title">{boss.title}</p>
+            <blockquote className="boss-taunt">“{boss.taunt}”</blockquote>
+            <p className="boss-intro-rules">
+              {boss.hp} strikes to win · {MAX_HEARTS} hearts · {boss.secondsPerQuestion}s per question · {pool.length} characters
+            </p>
+            <button className="boss-btn boss-btn-begin" onClick={start} disabled={pool.length === 0} autoFocus>
+              Begin
+            </button>
+          </div>
+        </div>
+        <Leaderboard bossId={boss.id} playerId={player.id} limit={3} title="Champions of this road" />
+      </main>
+    )
+  }
+
+  if (phase === 'won' || phase === 'lost') {
+    const won = phase === 'won'
+    const wrong = (fight?.wrongIds ?? [])
+      .map((id) => content.levels.find((l) => l.id === id))
+      .filter((l): l is Level => !!l)
+    return (
+      <main className={`boss-screen boss-end ${won ? 'boss-end-won' : 'boss-end-lost'}`} style={tint}>
+        <div className="boss-end-figure">
+          <BossFigure color={route.color} nameZh={boss.nameZh} className={won ? 'boss-figure-dissolve' : 'boss-figure-gloat'} />
+        </div>
+        <section className="boss-panel">
+          <div className="boss-seal" aria-hidden="true">
+            {won ? '胜' : '败'}
+          </div>
+          <h2 className="boss-panel-title">{won ? `${boss.name} is defeated` : `${boss.name} prevails`}</h2>
+          <p className="boss-panel-score">
+            Score <strong>{fight?.score ?? 0}</strong>
+          </p>
+          {won ? (
+            <p className="boss-panel-note">The ink dissolves. The road beyond {city?.name ?? 'the gate'} lies open.</p>
+          ) : (
+            <>
+              <p className="boss-panel-note">“{boss.taunt}” Revisit these and return:</p>
+              {wrong.length > 0 && (
+                <ul className="boss-wrong-list">
+                  {wrong.map((l) => (
+                    <li key={l.id} className="boss-wrong-item">
+                      <span className="boss-wrong-hanzi" lang="zh">
+                        {l.hanzi}
+                      </span>
+                      <span className="boss-wrong-pinyin">{l.pinyin}</span>
+                      <span className="boss-wrong-meaning">{l.meaning}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+          <div className="boss-panel-actions">
+            <button className="boss-btn" onClick={start} autoFocus>
+              Fight again
+            </button>
+            <button className="boss-btn boss-btn-ghost" onClick={back}>
+              Back to the map
+            </button>
+          </div>
+        </section>
+        <Leaderboard bossId={boss.id} playerId={player.id} limit={10} title="Leaderboard" />
+      </main>
+    )
+  }
+
+  if (!fight) return null
+  const q = fight.question
+  // `now` stops ticking while feedback shows, so the bar freezes at the moment of the answer.
+  const secondsLeft = Math.max(0, (fight.deadline - now) / 1000)
+  const fraction = Math.min(1, secondsLeft / boss.secondsPerQuestion)
+  const showHanzi = q.kind === 'charToMeaning' || q.kind === 'charToPinyin'
+
+  return (
+    <main className={`boss-screen boss-fight${fight.hurtKey ? ' boss-fight-hurt' : ''}`} style={tint} key={`hurt-${fight.hurtKey}`}>
+      <header className="boss-hud">
+        <div className="boss-hud-boss">
+          <span className="boss-hud-name" lang="zh">
+            {boss.nameZh}
+          </span>
+          <div
+            className="boss-hp"
+            role="progressbar"
+            aria-label={`${boss.name} health`}
+            aria-valuemin={0}
+            aria-valuemax={boss.hp}
+            aria-valuenow={fight.hp}
+          >
+            <div className="boss-hp-fill" style={{ width: `${(fight.hp / boss.hp) * 100}%` }} />
+            <span className="boss-hp-text">
+              {fight.hp} / {boss.hp}
+            </span>
+          </div>
+        </div>
+        <div className="boss-hud-player">
+          <span className="boss-hearts" aria-label={`${fight.hearts} of ${MAX_HEARTS} hearts`}>
+            {Array.from({ length: MAX_HEARTS }, (_, i) => (
+              <span key={i} className={`boss-heart${i < fight.hearts ? '' : ' boss-heart-lost'}`}>
+                ♥
+              </span>
+            ))}
+          </span>
+          <span className="boss-score">{fight.score}</span>
+          <span className={`boss-combo${fight.combo > 1 ? ' boss-combo-on' : ''}`} key={`combo-${fight.combo}`}>
+            {fight.combo > 1 ? `${fight.combo} combo ×${multiplierFor(fight.combo)}` : 'no combo'}
+          </span>
+        </div>
+      </header>
+
+      <div className="boss-arena">
+        <div key={`hit-${fight.hitKey}`} className={fight.hitKey ? 'boss-hit' : ''}>
+          <BossFigure color={route.color} nameZh={boss.nameZh} className="boss-figure-small" />
+        </div>
+        {fight.feedback?.correct && (
+          <span className="boss-gain" key={`gain-${q.key}`}>
+            +{fight.feedback.gained}
+          </span>
+        )}
+      </div>
+
+      <div className="boss-incense" aria-hidden="true">
+        <div className="boss-incense-stick" style={{ width: `${fraction * 100}%` }}>
+          <span className="boss-incense-ember" />
+        </div>
+      </div>
+      <p className="boss-timer-text" aria-live="off">
+        {Math.ceil(secondsLeft)}s
+      </p>
+
+      <section className="boss-question" aria-live="polite">
+        <p className="boss-prompt">{PROMPTS[q.kind]}</p>
+        {showHanzi && (
+          <p className="boss-prompt-hanzi" lang="zh">
+            {q.level.hanzi}
+          </p>
+        )}
+        {q.kind === 'meaningToChar' && <p className="boss-prompt-meaning">“{q.level.meaning}”</p>}
+        {q.kind === 'soundToChar' && (
+          <button className="boss-btn boss-btn-sound" onClick={() => void speak(q.level).catch(() => {})}>
+            🔊 Hear it again
+          </button>
+        )}
+        <div className="boss-options">
+          {q.options.map((opt, i) => {
+            let state = ''
+            if (fight.feedback) {
+              if (i === q.correctIndex) state = ' boss-option-correct'
+              else if (i === fight.feedback.chosen) state = ' boss-option-wrong'
+              else state = ' boss-option-dim'
+            }
+            const isHanzi = q.kind === 'meaningToChar' || q.kind === 'soundToChar'
+            return (
+              <button
+                key={`${q.key}-${opt.levelId}`}
+                className={`boss-option${isHanzi ? ' boss-option-hanzi' : ''}${state}`}
+                onClick={() => answer(i)}
+                disabled={!!fight.feedback}
+                lang={isHanzi ? 'zh' : undefined}
+              >
+                <span className="boss-option-key">{i + 1}</span>
+                <span className="boss-option-label">{opt.label}</span>
+              </button>
+            )
+          })}
+        </div>
+        {fight.feedback && !fight.feedback.correct && (
+          <p className="boss-reveal">
+            {fight.feedback.chosen === null ? 'Time burned out. ' : ''}
+            <span lang="zh">{q.level.hanzi}</span> {q.level.pinyin} — {q.level.meaning}
+          </p>
+        )}
+      </section>
+    </main>
+  )
+}

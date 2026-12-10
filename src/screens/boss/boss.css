@@ -1,0 +1,700 @@
+/* Boss fight: the dark, dramatic chapter of the scroll. */
+.boss-screen {
+  --boss-tint: var(--seal);
+  --boss-night: color-mix(in srgb, var(--ink) 88%, black);
+  position: relative;
+  min-height: 100%;
+  padding: 16px;
+  color: var(--paper);
+  font-family: var(--font-body);
+  background:
+    radial-gradient(ellipse at 50% 18%, color-mix(in srgb, var(--boss-tint) 32%, transparent), transparent 60%),
+    radial-gradient(ellipse at 50% 120%, color-mix(in srgb, var(--boss-tint) 18%, transparent), transparent 55%),
+    var(--boss-night);
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.boss-screen-missing {
+  justify-content: center;
+}
+
+.boss-btn {
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 12px 26px;
+  min-height: 48px;
+  border-radius: var(--radius);
+  border: 2px solid var(--seal);
+  background: var(--seal);
+  color: var(--paper);
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.boss-btn:hover:not(:disabled) {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+.boss-btn:focus-visible,
+.boss-option:focus-visible,
+.boss-back:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+.boss-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.boss-btn-ghost {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--paper) 55%, transparent);
+}
+
+.boss-back {
+  align-self: flex-start;
+  font: inherit;
+  font-size: 1rem;
+  background: none;
+  border: none;
+  color: color-mix(in srgb, var(--paper) 75%, transparent);
+  cursor: pointer;
+  padding: 8px 4px;
+}
+
+/* ---------- Figure ---------- */
+.boss-figure {
+  position: relative;
+  width: min(300px, 72vw);
+  aspect-ratio: 200 / 220;
+  display: grid;
+  place-items: center;
+}
+.boss-figure-glyph {
+  position: absolute;
+  inset: -10% -30%;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: clamp(6rem, 34vw, 13rem);
+  line-height: 1;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--boss-tint) 55%, var(--paper) 10%);
+  opacity: 0.28;
+  filter: blur(1px);
+  pointer-events: none;
+}
+.boss-figure-svg {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 12px 30px rgba(0, 0, 0, 0.6));
+}
+.boss-figure-pupil {
+  animation: boss-glare 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.boss-figure-small {
+  width: min(150px, 38vw);
+}
+.boss-figure-small .boss-figure-glyph {
+  font-size: clamp(4rem, 20vw, 7rem);
+}
+.boss-figure-enter {
+  animation: boss-rise 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.boss-figure-dissolve {
+  animation: boss-dissolve 2.6s ease-in forwards;
+}
+.boss-figure-gloat {
+  animation: boss-loom 3s ease-in-out infinite alternate;
+}
+
+/* ---------- Intro ---------- */
+.boss-intro-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 900px;
+  text-align: center;
+}
+.boss-intro-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  animation: boss-fade-up 0.9s 0.6s ease-out both;
+}
+.boss-intro-city {
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  font-size: 0.9rem;
+  color: var(--gold);
+}
+.boss-intro-name {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+.boss-intro-zh {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(4rem, 22vw, 7.5rem);
+  color: var(--paper);
+  text-shadow: 0 0 24px color-mix(in srgb, var(--boss-tint) 70%, transparent), 3px 4px 0 var(--boss-night);
+  animation: boss-brush 1.1s 0.3s ease-out both;
+}
+.boss-intro-en {
+  font-size: clamp(1.6rem, 6vw, 2.2rem);
+  font-weight: 700;
+  margin-top: 6px;
+}
+.boss-intro-title {
+  margin: 0;
+  font-style: italic;
+  font-size: 1.2rem;
+  color: color-mix(in srgb, var(--paper) 80%, transparent);
+}
+.boss-taunt {
+  margin: 8px 0;
+  max-width: 34ch;
+  font-size: 1.3rem;
+  line-height: 1.35;
+  padding: 10px 16px;
+  border-left: 3px solid var(--boss-tint);
+  background: color-mix(in srgb, var(--boss-tint) 12%, transparent);
+}
+.boss-intro-rules {
+  margin: 0;
+  font-size: 0.95rem;
+  color: color-mix(in srgb, var(--paper) 65%, transparent);
+}
+.boss-btn-begin {
+  margin-top: 8px;
+  font-size: 1.4rem;
+  padding: 14px 48px;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--seal) 60%, transparent);
+  animation: boss-pulse 2s 1.6s ease-out infinite;
+}
+
+@media (min-width: 760px) {
+  .boss-intro-stage {
+    flex-direction: row;
+    justify-content: center;
+    gap: 32px;
+    text-align: left;
+    margin-top: 24px;
+  }
+  .boss-intro-text,
+  .boss-intro-name {
+    align-items: flex-start;
+  }
+}
+
+/* ---------- Leaderboard ---------- */
+.boss-board {
+  width: 100%;
+  max-width: 420px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--paper) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--paper) 18%, transparent);
+}
+.boss-board-title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--gold);
+}
+.boss-board-empty {
+  margin: 0;
+  font-style: italic;
+  color: color-mix(in srgb, var(--paper) 65%, transparent);
+}
+.boss-board-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.boss-board-row {
+  display: grid;
+  grid-template-columns: 2ch 1fr auto;
+  gap: 10px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  font-size: 1.05rem;
+}
+.boss-board-row-me {
+  background: color-mix(in srgb, var(--seal) 40%, transparent);
+  font-weight: 700;
+}
+.boss-board-rank {
+  color: var(--gold);
+  text-align: right;
+}
+.boss-board-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.boss-board-score {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Fight ---------- */
+.boss-fight {
+  gap: 10px;
+  padding-top: 12px;
+}
+.boss-fight-hurt {
+  animation: boss-hurt 0.45s ease-out;
+}
+.boss-hud {
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 16px;
+}
+.boss-hud-boss {
+  flex: 1 1 220px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.boss-hud-name {
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  line-height: 1;
+}
+.boss-hp {
+  position: relative;
+  flex: 1;
+  height: 22px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--paper) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--paper) 30%, transparent);
+  overflow: hidden;
+}
+.boss-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--seal), var(--boss-tint));
+  transition: width 0.4s ease-out;
+}
+.boss-hp-text {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-shadow: 0 1px 2px var(--boss-night);
+}
+.boss-hud-player {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.boss-hearts {
+  display: flex;
+  gap: 2px;
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.boss-heart {
+  color: var(--seal);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--seal) 70%, transparent);
+  transition: color 0.3s, transform 0.3s;
+}
+.boss-heart-lost {
+  color: color-mix(in srgb, var(--paper) 20%, transparent);
+  text-shadow: none;
+  transform: scale(0.8);
+}
+.boss-score {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  min-width: 4ch;
+  text-align: right;
+}
+.boss-combo {
+  font-size: 0.95rem;
+  color: color-mix(in srgb, var(--paper) 40%, transparent);
+  white-space: nowrap;
+}
+.boss-combo-on {
+  color: var(--gold);
+  font-weight: 700;
+  animation: boss-pop 0.35s ease-out;
+}
+
+.boss-arena {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.boss-hit {
+  animation: boss-shake 0.45s ease-out;
+}
+.boss-hit .boss-figure-svg {
+  animation: boss-flash 0.45s ease-out;
+}
+.boss-gain {
+  position: absolute;
+  top: 10%;
+  right: -20%;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--gold);
+  animation: boss-float 0.8s ease-out forwards;
+  pointer-events: none;
+}
+
+.boss-incense {
+  width: 100%;
+  max-width: 560px;
+  height: 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--paper) 10%, transparent);
+  position: relative;
+}
+.boss-incense-stick {
+  position: relative;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 60%, var(--ink)), var(--gold));
+  transition: width 0.1s linear;
+}
+.boss-incense-ember {
+  position: absolute;
+  right: -5px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  background: radial-gradient(circle, #ffd27a, var(--seal) 60%, transparent 72%);
+  box-shadow: 0 0 12px 3px color-mix(in srgb, var(--seal) 70%, transparent);
+  animation: boss-ember 0.6s ease-in-out infinite alternate;
+}
+.boss-timer-text {
+  margin: -4px 0 0;
+  font-size: 0.9rem;
+  color: color-mix(in srgb, var(--paper) 60%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+.boss-question {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.boss-prompt {
+  margin: 0;
+  font-size: 1.15rem;
+  color: color-mix(in srgb, var(--paper) 80%, transparent);
+}
+.boss-prompt-hanzi {
+  margin: 0;
+  font-family: var(--font-hanzi);
+  font-size: clamp(4rem, 20vw, 5.5rem);
+  line-height: 1.05;
+  color: var(--paper);
+}
+.boss-prompt-meaning {
+  margin: 0;
+  font-size: 1.8rem;
+  font-weight: 700;
+}
+.boss-btn-sound {
+  font-size: 1.05rem;
+  padding: 8px 18px;
+  background: transparent;
+  border-color: var(--gold);
+}
+.boss-options {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.boss-option {
+  position: relative;
+  min-height: 64px;
+  padding: 10px 12px 10px 34px;
+  font: inherit;
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--paper-deep);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.2s, opacity 0.2s;
+  overflow-wrap: anywhere;
+}
+.boss-option:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--boss-tint);
+}
+.boss-option:disabled {
+  cursor: default;
+}
+.boss-option-hanzi .boss-option-label {
+  font-family: var(--font-hanzi);
+  font-size: 2.2rem;
+  font-weight: 500;
+  line-height: 1;
+}
+.boss-option-key {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+.boss-option-correct {
+  background: var(--jade);
+  border-color: var(--jade);
+  color: var(--paper);
+}
+.boss-option-correct .boss-option-key {
+  color: var(--paper);
+}
+.boss-option-wrong {
+  background: var(--seal);
+  border-color: var(--seal);
+  color: var(--paper);
+}
+.boss-option-wrong .boss-option-key {
+  color: var(--paper);
+}
+.boss-option-dim {
+  opacity: 0.4;
+}
+.boss-reveal {
+  margin: 0;
+  font-size: 1.15rem;
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--seal) 25%, transparent);
+}
+.boss-reveal span {
+  font-family: var(--font-hanzi);
+  font-size: 1.4rem;
+}
+
+/* ---------- End ---------- */
+.boss-end {
+  justify-content: flex-start;
+}
+.boss-end-won {
+  background:
+    radial-gradient(ellipse at 50% 20%, color-mix(in srgb, var(--gold) 28%, transparent), transparent 60%),
+    var(--boss-night);
+}
+.boss-end-figure {
+  height: 180px;
+  display: grid;
+  place-items: center;
+}
+.boss-end-figure .boss-figure {
+  width: min(170px, 44vw);
+}
+.boss-panel {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  padding: 24px 20px 20px;
+  color: var(--ink);
+  background: var(--paper-texture, none), var(--paper);
+  border-radius: var(--radius);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), inset 0 0 40px color-mix(in srgb, var(--paper-deep) 80%, transparent);
+  text-align: center;
+  animation: boss-unroll 0.6s ease-out both;
+}
+.boss-seal {
+  position: absolute;
+  top: -22px;
+  right: 18px;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  color: var(--paper);
+  background: var(--seal);
+  border-radius: 8px;
+  transform: rotate(-8deg);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  animation: boss-stamp 0.5s 0.4s var(--ease-stamp, ease-out) both;
+}
+.boss-panel-title {
+  margin: 0 0 6px;
+  font-size: 1.7rem;
+}
+.boss-panel-score {
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+}
+.boss-panel-score strong {
+  font-size: 2.2rem;
+  color: var(--seal);
+  margin-left: 6px;
+}
+.boss-panel-note {
+  margin: 0 0 12px;
+  color: var(--ink-soft);
+  font-size: 1.1rem;
+}
+.boss-wrong-list {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+.boss-wrong-item {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--seal);
+  background: var(--paper-deep);
+  border-radius: 0 4px 4px 0;
+}
+.boss-wrong-hanzi {
+  font-family: var(--font-hanzi);
+  font-size: 1.8rem;
+  line-height: 1;
+}
+.boss-wrong-pinyin {
+  font-weight: 700;
+}
+.boss-wrong-meaning {
+  color: var(--ink-soft);
+}
+.boss-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.boss-panel .boss-btn-ghost {
+  color: var(--ink);
+  border-color: var(--ink-soft);
+}
+
+/* ---------- Keyframes ---------- */
+@keyframes boss-rise {
+  from { opacity: 0; transform: translateY(40px) scale(0.85); filter: blur(8px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes boss-brush {
+  from { opacity: 0; clip-path: inset(0 100% 0 0); }
+  to { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+@keyframes boss-fade-up {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes boss-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--seal) 60%, transparent); }
+  100% { box-shadow: 0 0 0 18px transparent; }
+}
+@keyframes boss-glare {
+  0%, 100% { transform: translateX(0); }
+  30% { transform: translateX(-2px); }
+  60% { transform: translateX(2px); }
+}
+@keyframes boss-shake {
+  0%, 100% { transform: none; }
+  20% { transform: translateX(-10px) rotate(-3deg); }
+  40% { transform: translateX(9px) rotate(2deg); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(3px); }
+}
+@keyframes boss-flash {
+  0% { filter: brightness(3) saturate(0) drop-shadow(0 0 20px #fff); }
+  100% { filter: drop-shadow(0 12px 30px rgba(0, 0, 0, 0.6)); }
+}
+@keyframes boss-hurt {
+  0% { box-shadow: inset 0 0 0 0 transparent; }
+  25% { box-shadow: inset 0 0 120px 30px color-mix(in srgb, var(--seal) 70%, transparent); }
+  100% { box-shadow: inset 0 0 0 0 transparent; }
+}
+@keyframes boss-float {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-40px); }
+}
+@keyframes boss-pop {
+  0% { transform: scale(1.5); }
+  100% { transform: scale(1); }
+}
+@keyframes boss-ember {
+  from { opacity: 0.7; }
+  to { opacity: 1; }
+}
+@keyframes boss-dissolve {
+  0% { opacity: 1; filter: blur(0); transform: none; }
+  100% { opacity: 0; filter: blur(18px); transform: translateY(-30px) scale(1.25); }
+}
+@keyframes boss-loom {
+  from { transform: scale(1); }
+  to { transform: scale(1.06); }
+}
+@keyframes boss-unroll {
+  from { opacity: 0; clip-path: inset(0 0 100% 0); }
+  to { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+@keyframes boss-stamp {
+  from { opacity: 0; transform: scale(2.2) rotate(-20deg); }
+  to { opacity: 1; transform: scale(1) rotate(-8deg); }
+}
+
+@media (max-width: 420px) {
+  .boss-option {
+    font-size: 1.05rem;
+    min-height: 58px;
+  }
+  .boss-hud-player {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boss-screen *,
+  .boss-screen {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+  /* The dissolve still ends invisible, just without the motion. */
+}

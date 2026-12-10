@@ -1,0 +1,29 @@
+{
+  "baseUrl": "https://hesutodkivswydjkbbwd.supabase.co/storage/v1/object/public/audio",
+  "clips": [
+    "tian-char",
+    "tian-word",
+    "bei-char",
+    "bei-word",
+    "da-char",
+    "da-word",
+    "zhong-char",
+    "zhong-word",
+    "shan-char",
+    "shan-word",
+    "chuan-char",
+    "chuan-word",
+    "yun-char",
+    "yun-word",
+    "shi-char",
+    "shi-word",
+    "kou-char",
+    "kou-word",
+    "shang-char",
+    "shang-word",
+    "men-char",
+    "men-word",
+    "yang-char",
+    "yang-word"
+  ]
+}
