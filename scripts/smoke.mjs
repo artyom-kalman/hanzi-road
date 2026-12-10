@@ -1,21 +1,23 @@
 #!/usr/bin/env node
 // Headless Chromium CDP smoke test for Hanzi Road.
 // Usage: node scripts/smoke.mjs [baseUrl] [--online]
-// Default baseUrl: http://localhost:5191
+// When baseUrl is omitted, builds into a temporary directory and runs a temporary
+// Vite preview server automatically, cleaning up both on exit.
 
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '..')
+const VITE_BIN = path.join(ROOT_DIR, 'node_modules', 'vite', 'bin', 'vite.js')
 const CHROMIUM_BIN = process.env.CHROMIUM_PATH || '/usr/bin/chromium'
-const DEFAULT_BASE_URL = 'http://localhost:5191'
 const STEP_TIMEOUT_MS = 15_000
+const MIN_MAP_IDLE_FPS = 45
 
 function parseArgs(argv) {
-  let baseUrl = DEFAULT_BASE_URL
+  let baseUrl = null
   let online = false
   for (const arg of argv) {
     if (arg === '--online') {
@@ -24,10 +26,10 @@ function parseArgs(argv) {
       console.log('Usage: node scripts/smoke.mjs [baseUrl] [--online]')
       process.exit(0)
     } else if (!arg.startsWith('-')) {
-      baseUrl = arg
+      baseUrl = arg.replace(/\/+$/, '')
     }
   }
-  return { baseUrl: baseUrl.replace(/\/+$/, ''), online }
+  return { baseUrl, online }
 }
 
 function getFreePort() {
@@ -41,6 +43,22 @@ function getFreePort() {
       srv.close(() => resolve(port))
     })
   })
+}
+
+async function waitForHttp(url, timeoutMs = 10_000) {
+  const deadline = Date.now() + timeoutMs
+  let lastErr = null
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(url)
+      if (res.ok) return
+      lastErr = new Error(`HTTP ${res.status}`)
+    } catch (err) {
+      lastErr = err
+    }
+    await new Promise((r) => setTimeout(r, 100))
+  }
+  throw new Error(`Preview server at ${url} did not become ready within ${timeoutMs}ms (${lastErr?.message ?? 'no response'})`)
 }
 
 function detectSupabaseHosts() {
@@ -227,17 +245,32 @@ async function killProcess(child) {
 }
 
 async function main() {
-  const { baseUrl, online } = parseArgs(process.argv.slice(2))
-  const appOrigin = new URL(baseUrl).origin
-  const port = await getFreePort()
+  const parsed = parseArgs(process.argv.slice(2))
+  let baseUrl = parsed.baseUrl
+  const { online } = parsed
   const tmpRoot = os.platform() === 'linux' ? '/tmp' : os.tmpdir()
   const userDataDir = mkdtempSync(path.join(tmpRoot, 'hz-smk-'))
+  let tmpBuildDir = null
+  let previewProc = null
   let chromium = null
   let cdp = null
 
-  const onSignal = async () => {
+  const cleanup = async () => {
+    cdp?.close()
     await killProcess(chromium)
-    rmSync(userDataDir, { recursive: true, force: true })
+    await killProcess(previewProc)
+    for (const dir of [userDataDir, tmpBuildDir]) {
+      if (!dir) continue
+      try {
+        rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })
+      } catch {
+        // ignore temp dir cleanup race
+      }
+    }
+  }
+
+  const onSignal = async () => {
+    await cleanup()
     process.exit(130)
   }
   process.once('SIGINT', onSignal)
@@ -249,6 +282,39 @@ async function main() {
   const timings = {}
 
   try {
+    if (!baseUrl) {
+      currentStep = 'build'
+      tmpBuildDir = mkdtempSync(path.join(tmpRoot, 'hz-smk-dist-'))
+      const buildRes = spawnSync(
+        process.execPath,
+        [VITE_BIN, 'build', '--outDir', tmpBuildDir],
+        { cwd: ROOT_DIR, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+      )
+      if (buildRes.status !== 0) {
+        throw new Error(`Temporary Vite build failed:\n${buildRes.stderr || buildRes.stdout}`)
+      }
+
+      currentStep = 'preview'
+      const previewPort = await getFreePort()
+      previewProc = spawn(
+        process.execPath,
+        [VITE_BIN, 'preview', '--outDir', tmpBuildDir, '--host', '127.0.0.1', '--port', String(previewPort), '--strictPort', '--bypass-lock'],
+        { cwd: ROOT_DIR, stdio: ['ignore', 'pipe', 'pipe'] },
+      )
+      let previewLog = ''
+      previewProc.stdout.on('data', (d) => { previewLog += String(d) })
+      previewProc.stderr.on('data', (d) => { previewLog += String(d) })
+      baseUrl = `http://127.0.0.1:${previewPort}`
+      try {
+        await waitForHttp(`${baseUrl}/`, 15_000)
+      } catch (err) {
+        throw new Error(`${err.message}${previewLog ? `\n${previewLog.trim()}` : ''}`)
+      }
+    }
+
+    currentStep = 'launch'
+    const appOrigin = new URL(baseUrl).origin
+    const port = await getFreePort()
     chromium = spawn(
       CHROMIUM_BIN,
       [
@@ -334,7 +400,7 @@ async function main() {
       }
     }
 
-    // Step 1: Title screen -> Begin -> Map
+    // Step 1: Title screen -> Begin -> Map + idle FPS check
     currentStep = 'title'
     const titleStart = performance.now()
     await navigate(cdp, `${baseUrl}/`)
@@ -342,7 +408,7 @@ async function main() {
       cdp,
       'title screen begin button',
       `(() => {
-        const btn = document.querySelector('.title-begin');
+        const btn = document.querySelector('.pt-btn, .title-begin');
         if (!btn) return false;
         const r = btn.getBoundingClientRect();
         return r.width > 0 && r.height > 0;
@@ -354,7 +420,7 @@ async function main() {
 
     currentStep = 'map'
     const mapStart = performance.now()
-    await evalJs(cdp, `document.querySelector('.title-begin').click()`)
+    await evalJs(cdp, `document.querySelector('.pt-btn, .title-begin').click()`)
     const mapInfo = await waitFor(
       cdp,
       'map screen with city nodes',
@@ -371,13 +437,40 @@ async function main() {
       })()`,
     )
     timings.mapInteractiveMs = performance.now() - mapStart
+
+    // Wait for the ink-wipe transition and static backdrop bake to settle before measuring idle FPS.
+    await new Promise((r) => setTimeout(r, 700))
+    const mapFps = await evalJs(
+      cdp,
+      `new Promise((resolve) => {
+        const frames = [];
+        let start = null;
+        function tick(now) {
+          if (start === null) start = now;
+          frames.push(now);
+          if (now - start >= 1500) {
+            const elapsed = (frames[frames.length - 1] - frames[0]) / 1000;
+            const count = frames.length - 1;
+            resolve({ fps: elapsed > 0 ? count / elapsed : 0, frames: count });
+          } else {
+            requestAnimationFrame(tick);
+          }
+        }
+        requestAnimationFrame(tick);
+      })`,
+    )
+    timings.mapIdleFps = mapFps.fps
+    if (mapFps.fps < MIN_MAP_IDLE_FPS) {
+      throw new Error(`Map idle FPS ${mapFps.fps.toFixed(1)} is below minimum ${MIN_MAP_IDLE_FPS} fps`)
+    }
+
     const mapMetrics = await getMetrics(cdp)
     timings.mapHeapMB = mapMetrics.jsHeapUsedMB
     timings.mapDomNodes = mapInfo.domNodes
     timings.mapCityNodes = mapInfo.nodeCount
     assertNoErrors()
 
-    // Step 2: Level deep link + stroke data loaded
+    // Step 2: Level deep link -> stroke data loaded -> Trace step -> draw first stroke with real mouse events
     currentStep = 'level'
     await navigate(cdp, `${baseUrl}/?screen=level:tian`)
     const levelInfo = await waitFor(
@@ -398,8 +491,124 @@ async function main() {
     if (levelInfo.failed) {
       throw new Error('hanzi-writer fell back to text glyph; stroke data failed to load')
     }
+
+    currentStep = 'level-trace'
+    // Advance from Meet to Trace
+    await waitFor(
+      cdp,
+      'level Meet "Write it" button',
+      `(() => {
+        const btns = [...document.querySelectorAll('.level-meet button')];
+        const btn = btns.find((b) => /write it/i.test(b.textContent || ''));
+        if (!btn) return false;
+        const r = btn.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      })()`,
+    )
+    await evalJs(
+      cdp,
+      `(() => {
+        const btn = [...document.querySelectorAll('.level-meet button')].find((b) => /write it/i.test(b.textContent || ''));
+        btn.click();
+      })()`,
+    )
+
+    await waitFor(
+      cdp,
+      'level trace step with stroke 1 ready',
+      `(() => {
+        if (document.querySelector('.level-trace .level-fallback-char')) return { failed: true };
+        const meta = document.querySelector('.level-trace-meta')?.textContent || '';
+        const match = meta.match(/Stroke\\s+(\\d+)\\s*\\/\\s*(\\d+)/);
+        if (!match || Number(match[1]) !== 1) return false;
+        const svg = document.querySelector('.level-trace .level-writer svg');
+        return !!svg && !!svg.querySelector('path[clip-path]');
+      })()`,
+    )
+    // Let the Trace step entrance transition settle, then scroll the canvas into view and sample stroke 1.
+    await new Promise((r) => setTimeout(r, 400))
+    const traceStrokePts = await evalJs(
+      cdp,
+      `(() => {
+        if (document.querySelector('.level-trace .level-fallback-char')) return { failed: true };
+        const meta = document.querySelector('.level-trace-meta')?.textContent || '';
+        const match = meta.match(/Stroke\\s+(\\d+)\\s*\\/\\s*(\\d+)/);
+        const svg = document.querySelector('.level-trace .level-writer svg');
+        if (!svg || !match) return { failed: true };
+        svg.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const medianPath = svg.querySelector('path[clip-path]');
+        if (!medianPath) return { failed: true };
+        const len = medianPath.getTotalLength();
+        const ctm = medianPath.getScreenCTM();
+        if (!ctm || !Number.isFinite(len) || len <= 0) return { failed: true };
+        const pts = [];
+        const samples = 12;
+        // Skip hanzi-writer's extendStart() lead-in at the start of the clip-masked animation path.
+        for (let i = 0; i <= samples; i++) {
+          const frac = 0.2 + (0.78 * i) / samples;
+          const p = medianPath.getPointAtLength(len * frac).matrixTransform(ctm);
+          pts.push({ x: p.x, y: p.y });
+        }
+        return { failed: false, total: Number(match[2]), pts };
+      })()`,
+    )
+    if (traceStrokePts.failed) {
+      throw new Error('hanzi-writer failed on Trace step')
+    }
+
+    // Draw stroke 1 along its exact rendered median path using real CDP mouse events.
+    const pts = traceStrokePts.pts
+    await cdp.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: pts[0].x,
+      y: pts[0].y,
+      button: 'none',
+      buttons: 0,
+    })
+    await cdp.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x: pts[0].x,
+      y: pts[0].y,
+      button: 'left',
+      buttons: 1,
+      clickCount: 1,
+    })
+    for (let i = 1; i < pts.length; i++) {
+      await new Promise((r) => setTimeout(r, 12))
+      await cdp.send('Input.dispatchMouseEvent', {
+        type: 'mouseMoved',
+        x: pts[i].x,
+        y: pts[i].y,
+        button: 'left',
+        buttons: 1,
+      })
+    }
+    await cdp.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: pts[pts.length - 1].x,
+      y: pts[pts.length - 1].y,
+      button: 'left',
+      buttons: 0,
+      clickCount: 1,
+    })
+
+    const afterTrace = await waitFor(
+      cdp,
+      'stroke counter to advance past Stroke 1',
+      `(() => {
+        const meta = document.querySelector('.level-trace-meta')?.textContent || '';
+        const match = meta.match(/Stroke\\s+(\\d+)\\s*\\/\\s*(\\d+)/);
+        if (!match) return false;
+        const cur = Number(match[1]);
+        const total = Number(match[2]);
+        return cur >= 2 ? { cur, total, meta: meta.trim() } : false;
+      })()`,
+      5000,
+    )
+
     timings.levelHeapMB = (await getMetrics(cdp)).jsHeapUsedMB
     timings.levelStrokePaths = levelInfo.strokePaths
+    timings.levelTraceStroke = `${afterTrace.cur}/${afterTrace.total}`
     assertNoErrors()
 
     // Step 3: Boss deep link -> Begin -> Answer question -> Fight running
@@ -460,9 +669,10 @@ async function main() {
     console.log('------------------------------------------------------------')
     console.log(`Title load time          : ${timings.titleLoadMs.toFixed(0)} ms`)
     console.log(`Time to interactive map  : ${timings.mapInteractiveMs.toFixed(0)} ms`)
+    console.log(`Map idle frame rate      : ${timings.mapIdleFps.toFixed(1)} fps (min ${MIN_MAP_IDLE_FPS} fps)`)
     console.log(`JS heap (after title)    : ${timings.titleHeapMB.toFixed(2)} MB`)
     console.log(`JS heap (after map)      : ${timings.mapHeapMB.toFixed(2)} MB`)
-    console.log(`JS heap (after level)    : ${timings.levelHeapMB.toFixed(2)} MB (stroke paths: ${timings.levelStrokePaths})`)
+    console.log(`JS heap (after level)    : ${timings.levelHeapMB.toFixed(2)} MB (stroke paths: ${timings.levelStrokePaths}, trace: ${timings.levelTraceStroke})`)
     console.log(`JS heap (after boss)     : ${timings.bossHeapMB.toFixed(2)} MB (HP: ${beforeAnswer.hp} -> ${afterAnswer.hp}, score: ${afterAnswer.score})`)
     console.log(`Map DOM nodes            : ${timings.mapDomNodes} (city/boss nodes: ${timings.mapCityNodes})`)
     console.log('------------------------------------------------------------')
@@ -480,13 +690,7 @@ async function main() {
     }
     process.exitCode = 1
   } finally {
-    cdp?.close()
-    await killProcess(chromium)
-    try {
-      rmSync(userDataDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })
-    } catch {
-      // ignore temp dir cleanup race
-    }
+    await cleanup()
   }
 }
 
