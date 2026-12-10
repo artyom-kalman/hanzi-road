@@ -85,17 +85,21 @@
   min-height: 600px;
 }
 .map-svg,
-.map-svg-backdrop {
+.map-svg-backdrop,
+.map-canvas-backdrop {
   position: absolute;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
 }
-.map-svg-backdrop {
+.map-svg-backdrop,
+.map-canvas-backdrop {
   pointer-events: none;
-  contain: strict;
-  transform: translateZ(0);
+}
+.map-canvas-backdrop {
+  object-fit: contain;
+  object-position: center;
 }
 @media (max-width: 700px) {
   .map-stage { min-width: 1060px; min-height: 770px; }
@@ -450,3 +454,523 @@
 /* The sea fills the whole viewport, so the map box has no visible edge. */
 .map-viewport { background-color: rgba(176, 212, 205, 0.5); }
 .map-sea { fill: transparent; opacity: 1; }
+
+
+/* ================= Poster masthead (design pass) =================
+   Overrides the earlier header rules above. Ink band, red rule, labelled data. */
+.map-header {
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0;
+  height: 68px;
+  padding: 0;
+  background: var(--p-ink, #17130f);
+  background-image: none;
+  border-bottom: 4px solid var(--p-red, #b3211a);
+  box-shadow: none;
+  color: var(--p-paper, #f7f1e2);
+  font-family: var(--p-sans, 'Helvetica Neue', Helvetica, Arial, sans-serif);
+}
+.map-brand { gap: 0; align-items: stretch; min-width: 0; }
+.map-brand-seal {
+  width: 68px;
+  height: auto;
+  flex: none;
+  background: var(--p-red, #b3211a);
+  color: var(--p-paper, #f7f1e2);
+  font-family: var(--p-serif-zh, serif);
+  font-weight: 900;
+  font-size: 40px;
+  line-height: 1;
+  border-radius: 0;
+  transform: none;
+}
+.map-brand-zh {
+  display: flex;
+  align-items: center;
+  padding: 0 18px 0 20px;
+  font-family: var(--p-serif-zh, serif);
+  font-weight: 900;
+  font-size: 34px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: var(--p-paper, #f7f1e2);
+  white-space: nowrap;
+}
+.mh-latin {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding-left: 18px;
+  margin: 14px 0;
+  border-left: 1px solid rgba(247, 241, 226, 0.35);
+}
+.map-brand-title {
+  font-family: var(--p-sans, 'Helvetica Neue', Helvetica, Arial, sans-serif);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--p-paper, #f7f1e2);
+}
+.map-header-stats {
+  position: relative;
+  align-items: stretch;
+  gap: 0;
+  font-size: inherit;
+}
+.mh-cross { top: 100%; left: 0; margin-top: -9px; z-index: 1; }
+.mh-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 20px;
+  border-left: 1px solid rgba(247, 241, 226, 0.28);
+}
+.mh-num {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--p-paper, #f7f1e2);
+}
+.mh-num-of { font-size: 14px; font-weight: 500; color: rgba(247, 241, 226, 0.55); }
+.mh-cell .map-stat-zh { font-family: var(--p-serif-zh, serif); color: inherit; letter-spacing: 0; }
+.mh-cell .map-star-on { color: var(--p-gold, #f2b53a); letter-spacing: 0; }
+
+/* Name: label pinned in the cell, the button fills the whole cell so it is easy to hit. */
+.mh-cell--name { padding: 0; min-width: 132px; }
+.mh-cell--name > .mh-label { position: absolute; left: 20px; top: 15px; pointer-events: none; }
+.mh-cell--name .map-name {
+  align-self: stretch;
+  flex: 1;
+  max-width: 15em;
+  min-height: 0;
+  padding: 24px 20px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--p-paper, #f7f1e2);
+  font-family: var(--p-sans, 'Helvetica Neue', Helvetica, Arial, sans-serif);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+}
+.mh-cell--name .map-name > span { color: var(--p-red, #b3211a); font-size: 15px; margin-left: 4px; }
+.mh-cell--name .map-name:hover { background: rgba(247, 241, 226, 0.1); }
+.mh-cell--name .map-name-form { padding: 26px 12px 0 20px; }
+.mh-cell--name .map-name-input {
+  width: 9em;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: var(--p-paper, #f7f1e2);
+  color: var(--p-ink, #17130f);
+  font-family: var(--p-sans, 'Helvetica Neue', Helvetica, Arial, sans-serif);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  box-shadow: 3px 3px 0 var(--p-red, #b3211a);
+  outline: none;
+}
+
+.map-mute {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 68px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid rgba(247, 241, 226, 0.28);
+  border-radius: 0;
+  background: var(--p-red, #b3211a);
+  color: var(--p-paper, #f7f1e2);
+}
+.map-mute .mh-label { color: inherit; letter-spacing: 0.2em; margin-right: -0.2em; }
+.map-mute:hover { background: var(--p-red-deep, #84140f); }
+.map-mute[aria-pressed='true'] { background: transparent; color: rgba(247, 241, 226, 0.6); }
+.map-mute[aria-pressed='true']:hover { background: rgba(247, 241, 226, 0.1); }
+.map-name:focus-visible, .map-mute:focus-visible { outline: 2px solid var(--p-gold, #f2b53a); outline-offset: -4px; }
+
+.mh-label {
+  font-family: var(--p-sans, 'Helvetica Neue', Helvetica, Arial, sans-serif);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgba(247, 241, 226, 0.62);
+}
+.mh-mute-glyph {
+  position: relative;
+  font-family: var(--p-serif-zh, serif);
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1;
+}
+[aria-pressed='true'] > .mh-mute-glyph::after {
+  content: '';
+  position: absolute;
+  left: -7px;
+  right: -7px;
+  top: 50%;
+  height: 2px;
+  background: currentColor;
+  transform: rotate(-38deg);
+}
+
+@media (max-width: 1080px) {
+  .mh-latin-sub { display: none; }
+  .mh-cell { padding: 0 14px; }
+  .mh-cell--name { padding: 0; }
+  .mh-cell--name > .mh-label { left: 14px; }
+  .mh-cell--name .map-name { padding-left: 14px; padding-right: 14px; }
+}
+@media (max-width: 900px) {
+  .mh-latin { display: none; }
+}
+@media (max-width: 700px) {
+  .map-header { height: 56px; }
+  .map-brand-seal { width: 48px; font-size: 28px; }
+  .map-brand-zh { display: flex; font-size: 24px; padding: 0 10px 0 12px; }
+  .map-brand-title { font-size: 13px; }
+  .mh-cell--name, .mh-cell--bosses { display: none; }
+  .mh-cell { padding: 0 12px; gap: 6px; }
+  .mh-num { font-size: 20px; }
+  .mh-num-of { font-size: 12px; }
+  .map-mute { width: 52px; }
+  .mh-label { font-size: 8.5px; letter-spacing: 0.2em; }
+}
+
+
+/* ================= Poster markers (design pass) =================
+   Flat seals, hard offset shadows, no filters. Overrides the node, boss and hero rules above. */
+.map-node-disc,
+.map-node-here .map-node-disc,
+.map-node-boss.map-node-available .map-node-disc { filter: none; }
+.map-node-hanzi,
+.map-node-boss .map-node-hanzi {
+  font-family: var(--p-serif-zh, 'Noto Serif SC', serif);
+  font-weight: 900;
+  font-size: 23px;
+}
+.map-seal-shadow { fill: var(--p-ink, #17130f); }
+.map-seal-here, .map-seal-cross, .map-seal-orbit, .map-seal-inner { fill: none; pointer-events: none; }
+
+/* City: available = cream, thick ink outline, red character, crosshair + turning dashed ring */
+.map-node-level .map-node-disc { fill: var(--p-paper, #f7f1e2); stroke: var(--p-ink, #17130f); stroke-width: 3; stroke-dasharray: none; }
+.map-node-level .map-node-hanzi { fill: var(--p-red, #b3211a); }
+.map-seal-cross { stroke: var(--p-ink, #17130f); stroke-width: 1.5; }
+.map-seal-orbit {
+  stroke: var(--p-red, #b3211a);
+  stroke-width: 2;
+  stroke-dasharray: 5 5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: map-orbit 9s linear infinite;
+}
+@keyframes map-orbit { to { transform: rotate(360deg); } }
+
+/* City: completed = solid red, cream character */
+.map-node-level.map-node-completed .map-node-disc { fill: var(--p-red, #b3211a); stroke: var(--p-ink, #17130f); stroke-width: 1.5; }
+.map-node-level.map-node-completed .map-node-hanzi { fill: var(--p-paper, #f7f1e2); }
+
+/* City: locked = hollow dashed outline, faint character, small lock, no shadow */
+.map-node-level.map-node-locked .map-seal-shadow { display: none; }
+.map-node-level.map-node-locked .map-node-disc { fill: var(--p-cream, #efe6d1); fill-opacity: 0.7; stroke: var(--p-ink, #17130f); stroke-opacity: 0.5; stroke-width: 1.5; stroke-dasharray: 3 3; }
+.map-node-level.map-node-locked .map-node-hanzi { fill: var(--p-ink, #17130f); opacity: 0.32; }
+.map-seal-lock rect { fill: var(--p-ink, #17130f); }
+.map-seal-lock path { fill: none; stroke: var(--p-ink, #17130f); stroke-width: 1.6; }
+.map-seal-lock { opacity: 0.75; }
+
+/* Where the hero stands: ink corner brackets */
+.map-seal-here { display: none; stroke: var(--p-ink, #17130f); stroke-width: 2.5; stroke-linecap: square; }
+.map-node-here .map-seal-here { display: inline; }
+
+.map-node:focus-visible .map-node-disc { stroke: var(--p-gold, #f2b53a); stroke-width: 3.5; }
+.map-node-highlight .map-node-disc { stroke-width: 3.5; }
+
+/* Stars: three flat marks on the upper rim */
+.map-seal-stars { pointer-events: none; }
+.map-seal-stars rect { stroke: var(--p-ink, #17130f); stroke-width: 1.3; }
+.map-seal-star-on { fill: var(--p-gold, #f2b53a); }
+.map-seal-star-off { fill: var(--p-paper, #f7f1e2); }
+
+/* Name plate */
+.map-plate { pointer-events: none; }
+.map-plate-shadow { fill: var(--p-ink, #17130f); }
+.map-plate-bg { fill: var(--p-paper, #f7f1e2); stroke: var(--p-ink, #17130f); stroke-width: 1; }
+.map-plate text {
+  font-family: var(--p-sans, 'Helvetica Neue', Helvetica, Arial, sans-serif);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: var(--p-ink, #17130f);
+}
+.map-node-locked .map-plate-shadow { display: none; }
+.map-node-locked .map-plate-bg { stroke-opacity: 0.45; fill-opacity: 0.85; }
+.map-node-locked .map-plate text { opacity: 0.6; }
+.map-plate-boss .map-plate-bg { fill: var(--p-ink, #17130f); }
+.map-plate-boss .map-plate-shadow { fill: var(--map-route, var(--p-red, #b3211a)); }
+.map-plate-boss text { fill: var(--p-paper, #f7f1e2); }
+.map-node-locked .map-plate-boss .map-plate-shadow { display: inline; }
+.map-node-locked .map-plate-boss .map-plate-bg { fill-opacity: 1; }
+.map-node-locked .map-plate-boss text { opacity: 0.85; }
+
+/* Boss: black diamond seal, route-colour rim, cream characters, BOSS tag */
+.map-node-boss .map-seal-diamond,
+.map-node-boss.map-node-locked .map-seal-diamond { fill: var(--p-ink, #17130f); stroke: var(--map-route); stroke-width: 4; stroke-dasharray: none; }
+.map-node-boss .map-seal-shadow { fill: var(--map-route); }
+.map-seal-inner { stroke: var(--p-paper, #f7f1e2); stroke-width: 1; opacity: 0.55; }
+.map-node-boss .map-node-hanzi,
+.map-node-boss.map-node-locked .map-node-hanzi { fill: var(--p-paper, #f7f1e2); font-size: 19px; }
+.map-node-boss.map-node-locked .map-node-hanzi { opacity: 0.6; }
+.map-node-boss.map-node-locked .map-seal-shadow { display: none; }
+.map-node-boss .map-seal-orbit { stroke: var(--p-ink, #17130f); stroke-width: 2.5; stroke-dasharray: 8 6; }
+.map-seal-tag { pointer-events: none; }
+.map-seal-tag rect { fill: var(--p-red, #b3211a); stroke: var(--p-ink, #17130f); stroke-width: 1; }
+.map-seal-tag text {
+  font-family: var(--p-sans, 'Helvetica Neue', Helvetica, Arial, sans-serif);
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: var(--p-paper, #f7f1e2);
+}
+.map-seal-tag line { display: none; stroke: var(--p-ink, #17130f); stroke-width: 2; }
+/* Defeated: red stamp, struck-through tag */
+.map-node-boss.map-node-completed .map-seal-diamond { fill: var(--p-red, #b3211a); stroke: var(--p-ink, #17130f); stroke-width: 2.5; }
+.map-node-boss.map-node-completed .map-seal-shadow { fill: var(--p-ink, #17130f); }
+.map-node-boss.map-node-completed .map-node-hanzi { font-size: 27px; fill: var(--p-paper, #f7f1e2); }
+.map-node-boss.map-node-completed .map-seal-tag rect { fill: var(--p-paper, #f7f1e2); }
+.map-node-boss.map-node-completed .map-seal-tag text { fill: var(--p-ink, #17130f); }
+.map-node-boss.map-node-completed .map-seal-tag line { display: inline; }
+
+/* Hero: the poster warrior, standing beside its node */
+.map-hero-figure.map-hero-poster { filter: none; transform: none; animation: none; }
+.map-hero-walking .map-hero-figure.map-hero-poster { animation: none; }
+.map-hero-poster foreignObject { overflow: visible; }
+.map-hero-poster .poster-warrior { display: block; overflow: visible; }
+.map-hero-base { fill: var(--p-ink, #17130f); }
+.map-hero-walk { display: none !important; }
+.map-hero-walking .map-hero-walk { display: block !important; }
+.map-hero-walking .map-hero-stand { display: none !important; }
+.map-hero-walking .map-hero-base { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .map-seal-orbit { animation: none; }
+}
+.map-here-pin { fill: var(--p-ink, #17130f); pointer-events: none; }
+
+/* Always-visible global top 3 on the map, above the Hall of Warriors button (wide screens only) */
+.map-hall-dock {
+  position: fixed;
+  right: 16px;
+  bottom: 76px;
+  width: 300px;
+  z-index: 890;
+  pointer-events: none;
+}
+@media (max-width: 900px), (max-height: 620px) {
+  .map-hall-dock {
+    display: none;
+  }
+}
+
+/* ---------- Dispatch card (poster style) — overrides the old ink-wash .map-card rules ---------- */
+.map-card-wrap { padding: 20px 20px calc(24px + env(safe-area-inset-bottom)); }
+.map-card.dsp {
+  --dsp-bg: var(--p-paper);
+  --dsp-fg: var(--p-ink);
+  --dsp-accent: var(--p-red);
+  --dsp-rule: var(--p-ink);
+  position: relative;
+  width: min(360px, 100%);
+  max-height: 78vh;
+  overflow: auto;
+  text-align: left;
+  background: var(--dsp-bg);
+  color: var(--dsp-fg);
+  border: 2px solid var(--p-ink);
+  border-radius: 0;
+  box-shadow: 8px 8px 0 var(--p-ink);
+  padding: 0;
+  font-family: var(--p-sans);
+  animation: dsp-slam 0.22s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.map-card.dsp-boss {
+  --dsp-bg: var(--p-blue-900);
+  --dsp-fg: var(--p-paper);
+  --dsp-accent: var(--p-gold);
+  --dsp-rule: var(--p-blue-500);
+  box-shadow: 8px 8px 0 var(--p-gold);
+}
+@keyframes dsp-slam {
+  0% { opacity: 0; transform: translateY(26px) scale(1.06) rotate(-1.5deg); }
+  70% { opacity: 1; transform: translateY(-2px) scale(0.995) rotate(0deg); }
+  100% { opacity: 1; transform: none; }
+}
+.dsp-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--dsp-rule);
+  padding-left: 14px;
+  position: relative;
+  z-index: 2;
+  background: var(--dsp-bg);
+}
+.dsp-label, .dsp-rows dt {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.dsp-label::before { content: '+'; color: var(--dsp-accent); margin-right: 8px; font-weight: 400; font-size: 13px; }
+.dsp .map-card-close {
+  position: static;
+  width: 44px;
+  height: 44px;
+  font-size: 22px;
+  color: var(--dsp-fg);
+  border-left: 1px solid var(--dsp-rule);
+  border-radius: 0;
+  font-family: var(--p-sans);
+}
+.dsp .map-card-close:hover { background: var(--dsp-fg); color: var(--dsp-bg); }
+.dsp-hero {
+  position: relative;
+  height: 148px;
+  overflow: hidden;
+  border-bottom: 2px solid var(--dsp-fg);
+}
+.dsp .map-card-hanzi {
+  position: absolute;
+  right: -22px;
+  top: -34px;
+  font-family: var(--p-serif-zh);
+  font-weight: 900;
+  font-size: 220px;
+  line-height: 1;
+  color: var(--dsp-accent);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.dsp .map-card-boss-zh { font-size: 118px; top: -14px; right: -10px; letter-spacing: -0.04em; }
+.dsp-city {
+  position: absolute;
+  left: 14px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 62%;
+}
+.dsp-city-zh { font-family: var(--p-serif-zh); font-weight: 900; font-size: 34px; line-height: 1; }
+.dsp-city-en { font-size: 15px; font-weight: 800; letter-spacing: 0.26em; text-transform: uppercase; line-height: 1.15; }
+.dsp-city-py { font-size: 11px; letter-spacing: 0.08em; opacity: 0.75; }
+.dsp-boss .dsp-city { max-width: 100%; right: 14px; background: var(--dsp-bg); padding: 6px 8px 4px 0; right: auto; }
+.dsp-rows { margin: 0; padding: 0 14px; }
+.dsp-rows > div {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--dsp-fg) 28%, transparent);
+}
+.dsp-rows dt { flex: 0 0 76px; opacity: 0.7; }
+.dsp-rows dd { margin: 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dsp .map-card-pinyin { font-style: normal; color: var(--dsp-accent); letter-spacing: 0.04em; font-weight: 700; }
+.dsp .map-stars { font-size: 17px; letter-spacing: 0.18em; line-height: 1; }
+.dsp .map-star-on { color: var(--p-gold); -webkit-text-stroke: 1px var(--p-ink); }
+.dsp .map-star-off { color: transparent; -webkit-text-stroke: 1px var(--dsp-fg); opacity: 1; }
+.dsp .map-card-fact, .dsp .map-card-taunt {
+  margin: 10px 14px 0;
+  font-size: 13px;
+  line-height: 1.4;
+  font-style: normal;
+  color: var(--dsp-fg);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.dsp .map-card-taunt { font-family: var(--p-serif-zh); font-size: 15px; font-weight: 700; color: var(--p-gold); margin-bottom: 8px; -webkit-line-clamp: 3; }
+.dsp .map-card-defeated { margin: 10px 14px 0; font-family: var(--p-sans); font-size: 10px; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase; color: var(--p-gold); }
+.dsp-lockline { margin: 10px 14px 0; font-size: 13px; font-weight: 700; display: flex; gap: 8px; align-items: center; }
+.dsp-lock { flex: none; color: var(--dsp-accent); }
+.dsp .map-card-enter {
+  display: block;
+  width: calc(100% - 28px);
+  margin: 12px 14px 14px;
+  min-height: 48px;
+  padding: 0 14px;
+  background: var(--dsp-accent);
+  color: var(--p-paper);
+  border: 2px solid var(--p-ink);
+  border-radius: 0;
+  box-shadow: 4px 4px 0 var(--p-ink);
+  font-family: var(--p-sans);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+.dsp-boss .map-card-enter { color: var(--p-ink); border-color: var(--p-gold); box-shadow: 4px 4px 0 var(--p-blue-500); }
+.dsp .map-card-enter:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--p-ink); }
+.dsp .map-card-enter:active:not(:disabled) { transform: translate(4px, 4px); box-shadow: 0 0 0 var(--p-ink); }
+.dsp .map-card-enter:focus-visible, .dsp .map-card-close:focus-visible { outline: 3px solid var(--p-sky); outline-offset: 2px; }
+.dsp .map-card-enter:disabled {
+  background: transparent;
+  color: var(--dsp-fg);
+  border-style: dashed;
+  border-color: var(--dsp-fg);
+  box-shadow: none;
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+@media (max-width: 480px) {
+  .map-card-wrap { padding: 0; }
+  .map-card.dsp {
+    width: 100%;
+    max-height: 72vh;
+    border-width: 3px 0 0;
+    box-shadow: 0 -6px 0 var(--dsp-accent);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .dsp-hero { height: 128px; }
+  .dsp .map-card-enter { min-height: 52px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-card.dsp { animation: none; }
+  .dsp .map-card-enter { transition: none; }
+}
+/* Short laptops: keep the dispatch card below the node it belongs to. */
+@media (max-height: 899px) and (min-width: 481px) {
+  .dsp-hero { height: 112px; }
+  .dsp .map-card-hanzi { font-size: 176px; top: -30px; }
+  .dsp .map-card-boss-zh { font-size: 96px; top: -8px; }
+  .dsp-city-zh { font-size: 28px; }
+  .dsp-rows > div { padding: 4px 0; }
+  .map-card-wrap { padding-bottom: 14px; }
+}

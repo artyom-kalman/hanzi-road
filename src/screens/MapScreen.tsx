@@ -3,19 +3,69 @@ import type { GameContent, MapPresence, Progress, Route, ScreenProps, Traveler }
 import { api } from '../lib/api'
 import { isMuted, playSfx, setMuted, setMusic, unlockAudio } from '../lib/audio'
 import Lanterns from '../components/Lanterns'
-import Backdrop from './map/Backdrop'
+import Backdrop, { BackdropOrnaments } from './map/Backdrop'
 import { buildModel, chainPath, findWalk, lockedReason, MAP_H, MAP_W, nodeState, routeOpen, type MapModel, type MapNode, type Pt } from './map/geo'
-import { ForkPrompt, HeroFigure, NameEditor, NodeCard } from './map/parts'
+import { ForkPrompt, HeroFigure, NameEditor, NodeCard, NodePlate, NodeSeal, NodeStars } from './map/parts'
+import '../styles/poster.css'
 import './map/map.css'
+import { HallOfWarriors, HallOfWarriorsOverlay, useGlobalTop } from '../components/HallOfWarriors'
 
 const HERO_OFFSET = { x: 25, y: -13 }
+
+const BACKDROP_VARS = [
+  '--ink',
+  '--paper-light',
+  '--mist',
+  '--teal',
+  '--teal-soft',
+  '--teal-deep',
+  '--land',
+  '--land-edge',
+  '--azure',
+  '--vermilion-deep',
+  '--gold',
+  '--gold-soft',
+] as const
+
+const BACKDROP_INLINE_CSS = `
+.map-sea { fill: transparent; opacity: 1; }
+.map-coast path { fill: none; stroke-linejoin: round; }
+.map-coast-far { stroke: var(--teal-soft); stroke-width: 54; opacity: 0.28; }
+.map-coast-near { stroke: var(--teal); stroke-width: 22; opacity: 0.22; }
+.map-land-wash { fill: var(--land); opacity: 1; }
+.map-land-edge { fill: none; stroke: var(--land-edge); stroke-width: 2.2; stroke-linejoin: round; opacity: 0.8; }
+.map-river { fill: none; stroke: var(--azure); stroke-width: 2.4; stroke-linecap: round; opacity: 0.55; }
+.map-mountain path { fill: var(--teal-soft); stroke: var(--teal-deep); stroke-width: 1.6; stroke-linecap: round; opacity: 0.7; }
+.map-mountain .map-mountain-shade { fill: none; stroke: var(--teal-deep); stroke-width: 3; opacity: 0.3; }
+.map-cloud path { fill: var(--mist); stroke: var(--teal); stroke-width: 1.2; opacity: 0.8; }
+.map-cloud .map-cloud-curl { fill: none; }
+.map-dragon { opacity: 0.9; }
+.map-dragon path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.map-dragon .map-dragon-wave { stroke: var(--teal); stroke-width: 1.6; opacity: 0.6; }
+.map-dragon .map-dragon-body { stroke: var(--vermilion-deep); stroke-width: 13; }
+.map-dragon .map-dragon-belly { stroke: var(--gold-soft); stroke-width: 3; stroke-dasharray: 2 6; }
+.map-dragon .map-dragon-fin, .map-dragon .map-dragon-tail { fill: var(--gold); stroke: var(--vermilion-deep); stroke-width: 1; }
+.map-dragon .map-dragon-leg { stroke: var(--vermilion-deep); stroke-width: 3; }
+.map-dragon .map-dragon-head { fill: var(--vermilion-deep); stroke: var(--ink); stroke-width: 1; }
+.map-dragon .map-dragon-horn { stroke: var(--gold); stroke-width: 2.4; }
+.map-dragon .map-dragon-whisker { stroke: var(--vermilion-deep); stroke-width: 1.4; }
+.map-dragon .map-dragon-eye { fill: var(--paper-light); stroke: var(--ink); stroke-width: 1; }
+.map-road path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.map-road-wash { stroke: var(--map-route); stroke-width: 14; opacity: 0.12; }
+.map-road-stroke { stroke: var(--map-route); stroke-width: 5; opacity: 0.85; }
+.map-road-dash { stroke: var(--paper-light); stroke-width: 1.2; stroke-dasharray: 2 9; opacity: 0.8; }
+.map-road-closed .map-road-stroke { stroke-width: 3; stroke-dasharray: 8 7; opacity: 0.55; }
+.map-road-closed .map-road-wash, .map-road-closed .map-road-dash { opacity: 0; }
+.map-road-highlight-static .map-road-stroke { opacity: 1; stroke-dasharray: none; stroke-width: 6; }
+`
 
 function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 }
 
-// Static map backdrop + brushed road strokes isolated in their own SVG layer with
-// zero animations so SVG turbulence/displacement filters rasterize once and never repaint.
+// Static map backdrop + brushed road strokes isolated in their own SVG layer and
+// rasterized once to a DPR-scaled bitmap canvas so feTurbulence/feDisplacementMap
+// never re-run during idle animations, hero walks, or panning.
 const MapBackdropLayer = memo(function MapBackdropLayer({
   content,
   model,
@@ -27,51 +77,118 @@ const MapBackdropLayer = memo(function MapBackdropLayer({
   progress: Progress
   highlight: string | null
 }) {
+  const svgRef = useRef<SVGSVGElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const routeKey = `${content.routes.map((r) => (routeOpen(content, r, progress) ? '1' : '0')).join('')}|${highlight ?? ''}`
+  const [bakedKey, setBakedKey] = useState<string | null>(null)
+  const needsSvg = bakedKey !== routeKey
+
+  useEffect(() => {
+    const svg = svgRef.current
+    const canvas = canvasRef.current
+    if (!svg || !canvas || !needsSvg) return
+    let cancelled = false
+
+    const rootStyle = getComputedStyle(document.documentElement)
+    const vars = BACKDROP_VARS.map((v) => `${v}:${rootStyle.getPropertyValue(v).trim()};`).join('')
+    const clone = svg.cloneNode(true) as SVGSVGElement
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+    clone.setAttribute('width', String(MAP_W))
+    clone.setAttribute('height', String(MAP_H))
+    const styleEl = document.createElementNS('http://www.w3.org/2000/svg', 'style')
+    styleEl.textContent = `:root{${vars}}${BACKDROP_INLINE_CSS}`
+    clone.insertBefore(styleEl, clone.firstChild)
+
+    const markup = new XMLSerializer().serializeToString(clone)
+    const blob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const img = new Image()
+    img.onload = () => {
+      URL.revokeObjectURL(url)
+      if (cancelled) return
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const w = Math.round(MAP_W * dpr)
+      const h = Math.round(MAP_H * dpr)
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w
+        canvas.height = h
+      }
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.clearRect(0, 0, MAP_W, MAP_H)
+      ctx.drawImage(img, 0, 0, MAP_W, MAP_H)
+      setBakedKey(routeKey)
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+    }
+    img.src = url
+
+    return () => {
+      cancelled = true
+      img.onload = null
+      img.onerror = null
+    }
+  }, [needsSvg, routeKey])
+
   return (
-    <svg
-      className="map-svg-backdrop"
-      viewBox={`0 0 ${MAP_W} ${MAP_H}`}
-      preserveAspectRatio="xMidYMid meet"
-      aria-hidden="true"
-    >
-      <defs>
-        <filter id="map-rough" x="-5%" y="-5%" width="110%" height="110%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves={2} seed={4} />
-          <feDisplacementMap in="SourceGraphic" scale={4} />
-        </filter>
-        <filter id="map-brush" x="-5%" y="-5%" width="110%" height="110%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves={1} seed={9} result="n" />
-          <feDisplacementMap in="SourceGraphic" in2="n" scale={2.5} />
-        </filter>
-        <filter id="map-paper">
-          <feTurbulence type="fractalNoise" baseFrequency="0.6" numOctaves={3} seed={2} result="grain" />
-          <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0.35  0 0 0 0 0.28  0 0 0 0 0.2  0 0 0 0.09 0" result="tint" />
-          <feComposite in="tint" in2="SourceGraphic" operator="over" />
-        </filter>
-      </defs>
+    <>
+      <canvas
+        ref={canvasRef}
+        className="map-canvas-backdrop"
+        style={{ opacity: bakedKey ? 1 : 0 }}
+        aria-hidden="true"
+      />
+      {needsSvg && (
+        <svg
+          ref={svgRef}
+          className="map-svg-backdrop"
+          style={bakedKey ? { visibility: 'hidden' } : undefined}
+          viewBox={`0 0 ${MAP_W} ${MAP_H}`}
+          preserveAspectRatio="xMidYMid meet"
+          aria-hidden="true"
+        >
+          <defs>
+            <filter id="map-rough" x="-5%" y="-5%" width="110%" height="110%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves={2} seed={4} />
+              <feDisplacementMap in="SourceGraphic" scale={4} />
+            </filter>
+            <filter id="map-brush" x="-5%" y="-5%" width="110%" height="110%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves={1} seed={9} result="n" />
+              <feDisplacementMap in="SourceGraphic" in2="n" scale={2.5} />
+            </filter>
+            <filter id="map-paper">
+              <feTurbulence type="fractalNoise" baseFrequency="0.6" numOctaves={3} seed={2} result="grain" />
+              <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0.35  0 0 0 0 0.28  0 0 0 0 0.2  0 0 0 0.09 0" result="tint" />
+              <feComposite in="tint" in2="SourceGraphic" operator="over" />
+            </filter>
+          </defs>
 
-      <Backdrop />
+          <Backdrop />
 
-      <g className="map-roads">
-        {content.routes.map((route) => {
-          const chain = model.routeChains.get(route.id) ?? []
-          const open = routeOpen(content, route, progress)
-          const d = chainPath(model, chain)
-          const isHighlighted = highlight === route.id
-          return (
-            <g
-              key={route.id}
-              className={`map-road ${open ? 'map-road-open' : 'map-road-closed'} ${isHighlighted ? 'map-road-highlight-static' : ''}`}
-              style={{ ['--map-route' as string]: route.color }}
-            >
-              {!isHighlighted && <path className="map-road-wash" d={d} />}
-              <path className="map-road-stroke" d={d} filter="url(#map-brush)" />
-              <path className="map-road-dash" d={d} />
-            </g>
-          )
-        })}
-      </g>
-    </svg>
+          <g className="map-roads">
+            {content.routes.map((route) => {
+              const chain = model.routeChains.get(route.id) ?? []
+              const open = routeOpen(content, route, progress)
+              const d = chainPath(model, chain)
+              const isHighlighted = highlight === route.id
+              return (
+                <g
+                  key={route.id}
+                  className={`map-road ${open ? 'map-road-open' : 'map-road-closed'} ${isHighlighted ? 'map-road-highlight-static' : ''}`}
+                  style={{ ['--map-route' as string]: route.color }}
+                >
+                  {!isHighlighted && <path className="map-road-wash" d={d} />}
+                  <path className="map-road-stroke" d={d} filter="url(#map-brush)" />
+                  <path className="map-road-dash" d={d} />
+                </g>
+              )
+            })}
+          </g>
+        </svg>
+      )}
+    </>
   )
 })
 
@@ -103,6 +220,9 @@ export default function MapScreen({ content, progress, player, navigate, onProgr
   const [name, setName] = useState(player.name)
   const [highlight, setHighlight] = useState<string | null>(null)
   const [forkDismissed, setForkDismissed] = useState(false)
+  const [hallOpen, setHallOpen] = useState(false)
+  const globalTop = useGlobalTop()
+  const closeHall = useCallback(() => setHallOpen(false), [])
 
   const schedule = useCallback((fn: () => void, ms: number) => {
     const id = window.setTimeout(() => {
@@ -196,6 +316,7 @@ export default function MapScreen({ content, progress, player, navigate, onProgr
     setHeroNode(nodeId)
     setWalking(false)
     setCardNode(nodeId)
+    playSfx('paper')
     const node = model.byId.get(nodeId)
     if (node && window.innerHeight < 900) schedule(() => panTo(node, true, 0.3), 30)
     presenceRef.current?.move(nodeId)
@@ -257,9 +378,11 @@ export default function MapScreen({ content, progress, player, navigate, onProgr
       setShaking(node.id)
       schedule(() => setShaking((s) => (s === node.id ? null : s)), 500)
       flash(lockedReason(content, node, model))
+      playSfx('lock')
       return
     }
-    playSfx('tap')
+    // Already standing here: the card opens at once, so it gets the scroll instead of the tap.
+    playSfx(!walking && heroNode === node.id ? 'paper' : 'tap')
     walkTo(node)
   }
 
@@ -312,6 +435,9 @@ export default function MapScreen({ content, progress, player, navigate, onProgr
 
   const card = cardNode ? model.byId.get(cardNode) : undefined
   const showFork = !!forkBranches && !forkDismissed && !walking
+  useEffect(() => {
+    if (showFork) playSfx('horn')
+  }, [showFork])
 
   return (
     <div className="map-screen ink-paper">
@@ -320,27 +446,54 @@ export default function MapScreen({ content, progress, player, navigate, onProgr
           <span className="map-brand-seal" aria-hidden="true">
             路
           </span>
-          <span className="map-brand-title">Hanzi Road</span>
           <span className="map-brand-zh" lang="zh">
             汉字之路
           </span>
+          <span className="mh-latin">
+            <span className="map-brand-title">Hanzi Road</span>
+            <span className="mh-label mh-latin-sub">
+              {String(content.levels.length).padStart(2, '0')} cities · one character each
+            </span>
+          </span>
         </div>
         <div className="map-header-stats">
-          <NameEditor
-            name={name}
-            onSave={(next) => {
-              setName(next)
-              void api.setPlayerName(next).then((p) => setName(p.name))
-            }}
-          />
-          <span className="map-stat" title="Total stars">
-            <span className="map-star-on">★</span> {totalStars}
+          <span className="poster-cross poster-cross--light mh-cross" aria-hidden="true" />
+          <div className="mh-cell mh-cell--name">
+            <span className="mh-label" aria-hidden="true">
+              Warrior
+            </span>
+            <NameEditor
+              name={name}
+              onSave={(next) => {
+                setName(next)
+                void api.setPlayerName(next).then((p) => setName(p.name))
+              }}
+            />
+          </div>
+          <span className="map-stat mh-cell mh-cell--chars" title="Characters learned">
+            <span className="mh-label">
+              <span className="map-stat-zh" lang="zh">
+                字
+              </span>{' '}
+              Learned
+            </span>
+            <span className="mh-num">
+              {String(learned).padStart(2, '0')}
+              <span className="mh-num-of"> / {content.levels.length}</span>
+            </span>
           </span>
-          <span className="map-stat" title="Characters learned">
-            <span className="map-stat-zh" lang="zh">
-              字
-            </span>{' '}
-            {learned}/{content.levels.length}
+          <span className="map-stat mh-cell mh-cell--stars" title="Total stars">
+            <span className="mh-label">
+              <span className="map-star-on">★</span> Stars
+            </span>
+            <span className="mh-num">{String(totalStars).padStart(2, '0')}</span>
+          </span>
+          <span className="map-stat mh-cell mh-cell--bosses" title="Guardians defeated">
+            <span className="mh-label">Bosses</span>
+            <span className="mh-num">
+              {String(content.routes.filter((r) => r.boss && progress.bosses[r.boss.id]).length).padStart(2, '0')}
+              <span className="mh-num-of"> / {content.routes.filter((r) => r.boss).length}</span>
+            </span>
           </span>
           <button
             className="map-mute"
@@ -351,7 +504,12 @@ export default function MapScreen({ content, progress, player, navigate, onProgr
               setMutedState(!muted)
             }}
           >
-            {muted ? '🔇' : '🔊'}
+            <span className="mh-mute-glyph" aria-hidden="true">
+              ♪
+            </span>
+            <span className="mh-label" aria-hidden="true">
+              {muted ? 'Off' : 'On'}
+            </span>
           </button>
         </div>
       </header>
@@ -382,6 +540,8 @@ export default function MapScreen({ content, progress, player, navigate, onProgr
             role="img"
             aria-label="Map of China with the roads of your journey"
           >
+            <BackdropOrnaments />
+
             {highlight && (() => {
               const route = content.routes.find((r) => r.id === highlight)
               if (!route) return null
@@ -424,46 +584,28 @@ export default function MapScreen({ content, progress, player, navigate, onProgr
                 >
                   <g className="map-node-body">
                     <circle className="map-node-hit" r={r + 8} />
-                    {state === 'available' && <circle className="map-node-pulse" r={r + 4} />}
-                    {isBoss ? (
-                      <>
-                        <path
-                          className="map-boss-spikes"
-                          d={Array.from({ length: 12 }, (_, i) => {
-                            const a = (i / 12) * Math.PI * 2 - Math.PI / 2
-                            const a2 = a + Math.PI / 12
-                            return `${i ? 'L' : 'M'}${(Math.cos(a) * (r + 11)).toFixed(1)} ${(Math.sin(a) * (r + 11)).toFixed(1)}L${(Math.cos(a2) * (r + 1)).toFixed(1)} ${(Math.sin(a2) * (r + 1)).toFixed(1)}`
-                          }).join('') + 'Z'}
-                        />
-                        <circle className="map-node-disc" r={r} />
-                        <text className="map-node-hanzi map-boss-zh" y={1}>
-                          {state === 'completed' ? '胜' : node.route.boss.nameZh.slice(0, 2)}
-                        </text>
-                      </>
-                    ) : (
-                      <>
-                        <circle className="map-node-disc" r={r} />
-                        <circle className="map-node-ring" r={r - 3} />
-                        <text className="map-node-hanzi" y={1}>
-                          {state === 'locked' ? node.level?.hanzi ?? '？' : node.level?.hanzi}
-                        </text>
-                      </>
-                    )}
+                    <NodeSeal
+                      isBoss={isBoss}
+                      state={state}
+                      r={r}
+                      hanzi={
+                        isBoss
+                          ? state === 'completed'
+                            ? '胜'
+                            : node.route.boss.nameZh.slice(0, 2)
+                          : node.level?.hanzi ?? '？'
+                      }
+                    />
                   </g>
-                  {!isBoss && state === 'completed' && (
-                    <text className="map-node-stars" y={-r - 7}>
-                      {'★'.repeat(stars)}
-                      <tspan className="map-node-stars-off">{'★'.repeat(3 - stars)}</tspan>
-                    </text>
-                  )}
-                  <text
-                    className="map-node-city"
+                  {!isBoss && state === 'completed' && <NodeStars stars={stars} r={r} />}
+                  <NodePlate
+                    text={(isBoss ? node.route.boss.name : node.city?.name) ?? ''}
                     x={node.label?.dx ?? 0}
                     y={node.label?.dy ?? (isBoss ? r + 26 : r + 16)}
-                    style={{ textAnchor: node.label?.anchor ?? 'middle' }}
-                  >
-                    {isBoss ? node.route.boss.name : node.city?.name}
-                  </text>
+                    anchor={node.label?.anchor ?? 'middle'}
+                    boss={isBoss}
+                  />
+                  {heroNode === node.id && <path className="map-here-pin" d="M-6 0H6L0 8Z" transform={`translate(0 ${-r - 22})`} />}
                   {(othersByNode.get(node.id) ?? []).slice(0, 3).map((t, i) => (
                     <g key={t.playerId} className="map-ghost" transform={`translate(${r + 6 + i * 4} ${-6 - i * 13})`}>
                       <title>{t.name}</title>
@@ -526,6 +668,21 @@ export default function MapScreen({ content, progress, player, navigate, onProgr
           Tap a glowing city to travel · drag to look around
         </div>
       )}
+
+      {!card && !showFork && !hallOpen && (
+        <div className="map-hall-dock">
+          <HallOfWarriors variant="strip" playerId={player.id} data={globalTop} />
+        </div>
+      )}
+
+      {!card && !showFork && !hallOpen && (
+        <button type="button" className="how-launch" data-sfx="paper" onClick={() => setHallOpen(true)}>
+          Hall of Warriors
+          {globalTop?.me && <span className="how-launch-rank">#{globalTop.me.rank}</span>}
+        </button>
+      )}
+
+      {hallOpen && <HallOfWarriorsOverlay playerId={player.id} data={globalTop} onClose={closeHall} />}
     </div>
   )
 }

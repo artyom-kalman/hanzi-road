@@ -66,8 +66,6 @@ function SeaDragon() {
 }
 
 function Backdrop() {
-  const compass = project(129, 25)
-  const seal = project(131.5, 50.5)
   return (
     <g className="map-backdrop" aria-hidden="true">
       <rect className="map-sea" x={0} y={0} width={MAP_W} height={MAP_H} filter="url(#map-paper)" />
@@ -98,6 +96,15 @@ function Backdrop() {
       {MOUNTAINS.map(([lon, lat, s]) => (
         <Mountain key={`${lon}-${lat}`} lon={lon} lat={lat} s={s} />
       ))}
+    </g>
+  )
+}
+
+export const BackdropOrnaments = memo(function BackdropOrnaments() {
+  const compass = project(129, 25)
+  const seal = project(131.5, 50.5)
+  return (
+    <g className="map-backdrop-ornaments" aria-hidden="true">
       <g className="map-compass" transform={`translate(${compass.x.toFixed(1)} ${compass.y.toFixed(1)})`}>
         <circle r={26} />
         <path d="M0 -30 L5 0 L0 30 L-5 0 Z" />
@@ -116,6 +123,6 @@ function Backdrop() {
       </g>
     </g>
   )
-}
+})
 
 export default memo(Backdrop)
