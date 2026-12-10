@@ -49,6 +49,8 @@ export function smoothPath(points: [number, number][]): string {
 export type NodeState = 'completed' | 'available' | 'locked'
 
 export interface MapNode {
+  /** City label placement relative to the node centre, chosen to avoid neighbours. */
+  label?: { dx: number; dy: number; anchor: 'middle' | 'start' | 'end' }
   id: string // level id or boss id
   kind: 'level' | 'boss'
   route: Route
@@ -130,6 +132,8 @@ export function buildModel(content: GameContent): MapModel {
       n.y = Math.min(MAP_H - 40, Math.max(30, n.y))
     })
   }
+
+  placeLabels(nodes)
 
   const byId = new Map(nodes.map((n) => [n.id, n]))
   const edges = new Map<string, Edge>()
@@ -221,4 +225,41 @@ export function lockedReason(content: GameContent, node: MapNode, model: MapMode
   }
   const prev = model.byId.get(route.levelIds[node.index - 1])
   return `Learn ${prev?.level?.hanzi ?? 'the previous character'} in ${prev?.city?.name ?? 'the previous city'} first.`
+}
+
+type Box = [number, number, number, number] // x0, y0, x1, y1
+
+// Pick a label spot for every node: below by default, otherwise left, right or above,
+// whichever does not sit on a neighbouring node or an already placed label.
+function placeLabels(nodes: MapNode[]) {
+  const placed: Box[] = []
+  const hitsNode = (box: Box, self: MapNode, pad = 0) =>
+    nodes.some((m) => {
+      if (m === self) return false
+      const r = (m.kind === 'boss' ? 40 : 23) + pad
+      const cx = Math.max(box[0], Math.min(m.x, box[2]))
+      const cy = Math.max(box[1], Math.min(m.y, box[3]))
+      return Math.hypot(m.x - cx, m.y - cy) < r
+    })
+  const hitsLabel = (box: Box) => placed.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])
+  for (const n of nodes) {
+    const boss = n.kind === 'boss'
+    const r = boss ? 28 : 19
+    const text = boss ? n.route.boss.name : (n.city?.name ?? '')
+    const w = text.length * (boss ? 9.5 : 7.6) + 6
+    const h = boss ? 20 : 16
+    const below = boss ? r + 26 : r + 16
+    const side = boss ? r + 15 : r + 7
+    // The traveller stands to the upper right of a node, so right-hand labels need more room.
+    const options: { dx: number; dy: number; anchor: 'middle' | 'start' | 'end'; box: Box; pad?: number }[] = [
+      { dx: 0, dy: below, anchor: 'middle', box: [n.x - w / 2, n.y + below - h + 4, n.x + w / 2, n.y + below + 4] },
+      { dx: -side, dy: 5, anchor: 'end', box: [n.x - side - w, n.y - h / 2, n.x - side, n.y + h / 2] },
+      { dx: side, dy: 5, anchor: 'start', box: [n.x + side, n.y - h / 2, n.x + side + w, n.y + h / 2], pad: 22 },
+      { dx: 0, dy: -(r + 22), anchor: 'middle', box: [n.x - w / 2, n.y - r - 22 - h + 4, n.x + w / 2, n.y - r - 18] },
+    ]
+    const inMap = (b: Box) => b[0] > 4 && b[2] < MAP_W - 4 && b[1] > 4 && b[3] < MAP_H - 4
+    const pick = options.find((o) => inMap(o.box) && !hitsNode(o.box, n, o.pad) && !hitsLabel(o.box)) ?? options.find((o) => inMap(o.box) && !hitsNode(o.box, n, o.pad)) ?? options[0]
+    n.label = { dx: pick.dx, dy: pick.dy, anchor: pick.anchor }
+    placed.push(pick.box)
+  }
 }

@@ -77,15 +77,28 @@
   scrollbar-width: thin;
 }
 .map-viewport.map-dragging { cursor: grabbing; user-select: none; }
-.map-svg {
-  display: block;
+.map-stage {
+  position: relative;
   width: 100%;
   height: 100%;
   min-width: 980px;
   min-height: 600px;
 }
+.map-svg,
+.map-svg-backdrop {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.map-svg-backdrop {
+  pointer-events: none;
+  contain: strict;
+  transform: translateZ(0);
+}
 @media (max-width: 700px) {
-  .map-svg { min-width: 1060px; min-height: 770px; }
+  .map-stage { min-width: 1060px; min-height: 770px; }
   .map-brand-zh { display: none; }
   .map-brand-title { font-size: var(--text-lg); }
   .map-header-stats { gap: var(--space-2); font-size: var(--text-sm); }
@@ -116,7 +129,8 @@
 .map-road-closed .map-road-wash,
 .map-road-closed .map-road-dash { opacity: 0; }
 .map-road-highlight .map-road-wash { opacity: 0.35; stroke-width: 22; animation: map-glow 1.2s ease-in-out infinite alternate; }
-.map-road-highlight .map-road-stroke { opacity: 1; stroke-dasharray: none; stroke-width: 6; }
+.map-road-highlight .map-road-stroke,
+.map-road-highlight-static .map-road-stroke { opacity: 1; stroke-dasharray: none; stroke-width: 6; }
 
 /* ---------- Nodes ---------- */
 .map-node { cursor: pointer; outline: none; }
@@ -351,3 +365,88 @@
 @media (max-height: 899px) {
   .map-viewport-carded { padding-bottom: 55vh; }
 }
+
+/* ---------- Polish pass: larger, legible nodes ---------- */
+.map-node-hanzi { font-size: 21px; }
+.map-node-city { font-size: 13.5px; font-weight: 700; stroke-width: 4px; }
+.map-node-stars { font-size: 15px; paint-order: stroke; stroke: var(--paper-light); stroke-width: 3px; stroke-linejoin: round; letter-spacing: 1px; }
+.map-node-stars-off { fill: var(--ink-faint); opacity: 0.55; }
+
+/* Locked: clearly readable, clearly closed (dashed, washed, no colour) */
+.map-node-locked { opacity: 1; cursor: not-allowed; }
+.map-node-locked .map-node-disc { fill: var(--paper-deep); stroke: var(--ink-faint); stroke-width: 1.8; stroke-dasharray: 4 3; }
+.map-node-locked .map-node-ring { opacity: 0; }
+.map-node-locked .map-node-hanzi { fill: var(--ink-faint); }
+.map-node-locked .map-node-city { fill: var(--ink-soft); font-weight: 600; }
+.map-road-closed .map-road-stroke { opacity: 0.55; }
+
+/* Bosses: ink sunburst, horns of the route colour */
+.map-boss-spikes { fill: var(--ink); stroke: var(--map-route); stroke-width: 2; }
+.map-node-boss .map-node-disc { fill: var(--ink); stroke: var(--map-route); stroke-width: 3.5; }
+.map-node-boss .map-node-hanzi { fill: var(--paper-light); font-family: var(--font-display); font-weight: 400; font-size: 23px; }
+.map-node-boss .map-node-city { font-size: 17px; fill: var(--ink); stroke-width: 5px; }
+.map-node-boss.map-node-available .map-boss-spikes { fill: var(--ink); }
+.map-node-boss.map-node-available .map-node-disc { filter: drop-shadow(0 0 6px var(--map-route)); }
+.map-node-boss.map-node-locked .map-boss-spikes { fill: var(--ink-soft); stroke: var(--map-route); stroke-dasharray: 5 3; opacity: 0.9; }
+.map-node-boss.map-node-locked .map-node-disc { fill: var(--ink-soft); stroke: var(--map-route); stroke-dasharray: none; }
+.map-node-boss.map-node-locked .map-node-hanzi { fill: var(--paper-deep); }
+.map-node-boss.map-node-locked .map-node-city { fill: var(--ink-soft); }
+.map-node-boss.map-node-completed .map-node-hanzi { font-size: 27px; }
+
+/* Hero stands up and to the right of the node, clear of labels below */
+.map-hero-figure { transform: scale(1.25); }
+.map-hero-walking .map-hero-figure { animation-name: map-bob-lg; }
+@keyframes map-bob-lg {
+  from { transform: scale(1.25) translateY(0); }
+  to { transform: scale(1.25) translateY(-2.5px); }
+}
+
+/* Hint: tucked in a corner and fades away so it never sits on the southern boss */
+.map-legend { left: var(--space-3); transform: none; bottom: calc(var(--space-2) + env(safe-area-inset-bottom)); max-width: calc(100% - 2 * var(--space-3)); white-space: normal; animation: map-legend-out 0.6s 7s ease-in forwards; }
+@keyframes map-legend-out { to { opacity: 0; visibility: hidden; } }
+@media (max-width: 700px) {
+  .map-legend { font-size: var(--text-xs); }
+}
+@media (max-height: 560px) {
+  .map-legend { display: none; }
+}
+
+/* ---------- Colour pass: sea, land, mountains, header ---------- */
+.map-header {
+  background-color: var(--paper-light);
+  background-image: linear-gradient(90deg, var(--teal-wash), transparent 40%, transparent 60%, var(--vermilion-wash)), var(--paper-grain);
+  border-bottom: 3px solid var(--vermilion);
+  box-shadow: 0 2px 0 var(--gold-soft), var(--shadow-sm);
+}
+.map-brand-title { color: var(--azure-deep); }
+.map-sea { fill: var(--sea); opacity: 0.55; }
+.map-coast path { fill: none; stroke-linejoin: round; }
+.map-coast-far { stroke: var(--teal-soft); stroke-width: 54; opacity: 0.28; }
+.map-coast-near { stroke: var(--teal); stroke-width: 22; opacity: 0.22; }
+.map-land-wash { fill: var(--land); opacity: 1; }
+.map-land-edge { stroke: var(--land-edge); opacity: 0.8; }
+.map-river { stroke: var(--azure); opacity: 0.55; }
+.map-mountain path { fill: var(--teal-soft); stroke: var(--teal-deep); opacity: 0.7; }
+.map-mountain .map-mountain-shade { fill: none; stroke: var(--teal-deep); opacity: 0.3; }
+.map-cloud path { fill: var(--mist); stroke: var(--teal); opacity: 0.8; }
+
+.map-dragon path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.map-dragon { opacity: 0.9; }
+.map-dragon .map-dragon-wave { stroke: var(--teal); stroke-width: 1.6; opacity: 0.6; }
+.map-dragon .map-dragon-body { stroke: var(--vermilion-deep); stroke-width: 13; }
+.map-dragon .map-dragon-belly { stroke: var(--gold-soft); stroke-width: 3; stroke-dasharray: 2 6; }
+.map-dragon .map-dragon-fin, .map-dragon .map-dragon-tail { fill: var(--gold); stroke: var(--vermilion-deep); stroke-width: 1; }
+.map-dragon .map-dragon-leg { stroke: var(--vermilion-deep); stroke-width: 3; }
+.map-dragon .map-dragon-head { fill: var(--vermilion-deep); stroke: var(--ink); stroke-width: 1; }
+.map-dragon .map-dragon-horn { stroke: var(--gold); stroke-width: 2.4; }
+.map-dragon .map-dragon-whisker { stroke: var(--vermilion-deep); stroke-width: 1.4; }
+.map-dragon .map-dragon-eye { fill: var(--paper-light); stroke: var(--ink); stroke-width: 1; }
+
+/* Lanterns and mist hang from the header over the map; they never take taps. */
+.map-deco { position: relative; height: 0; z-index: 2; pointer-events: none; }
+.map-deco .mist-band { opacity: 0.55; height: 120px; }
+.map-deco .mist-band--a { top: 26vh; }
+.map-deco .mist-band--b { top: 56vh; }
+/* The sea fills the whole viewport, so the map box has no visible edge. */
+.map-viewport { background-color: rgba(176, 212, 205, 0.5); }
+.map-sea { fill: transparent; opacity: 1; }

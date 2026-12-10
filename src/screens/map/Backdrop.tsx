@@ -43,6 +43,28 @@ function Cloud({ lon, lat, s }: { lon: number; lat: number; s: number }) {
   )
 }
 
+// A long, wingless dragon swimming in the South China Sea. Static ink drawing.
+function SeaDragon() {
+  const { x, y } = project(118.5, 19.6)
+  const body = 'M-120 18C-98 -14 -70 -12 -52 10S-10 36 8 8S46 -22 66 -2S92 22 108 6'
+  return (
+    <g className="map-dragon" transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}>
+      <path className="map-dragon-wave" d="M-150 34q12 -9 24 0t24 0M-30 44q12 -9 24 0t24 0M70 36q12 -9 24 0t24 0M-90 -22q10 -8 20 0t20 0" />
+      <path className="map-dragon-fin" d="M-86 -6l-4 -13 11 8ZM-58 4l5 -14 7 13ZM-12 24l-2 14 11 -9ZM16 0l2 -15 9 11ZM48 -16l6 -12 6 13ZM78 6l8 -11 3 14Z" />
+      <path className="map-dragon-tail" d="M-120 18l-16 -12 3 14 -13 6 15 3 -2 12Z" />
+      <path className="map-dragon-body" d={body} />
+      <path className="map-dragon-belly" d={body} />
+      <path className="map-dragon-leg" d="M-40 22l-6 14m0 0l-6 3m6 -3l1 7m5 -7l5 5M34 -12l-2 -14m0 0l-6 -3m6 3l5 -5" />
+      <g transform="translate(108 6) rotate(-18)">
+        <path className="map-dragon-head" d="M-8 -10C4 -14 20 -10 30 -2L24 2 30 6C20 12 2 12 -8 8Z" />
+        <path className="map-dragon-horn" d="M-2 -11l-10 -14M4 -12l-4 -15M-6 9l-12 8" />
+        <path className="map-dragon-whisker" d="M28 -1c10 -8 14 -2 22 -10M28 5c10 6 12 14 22 12" />
+        <circle className="map-dragon-eye" cx="14" cy="-4" r="2.4" />
+      </g>
+    </g>
+  )
+}
+
 function Backdrop() {
   const compass = project(129, 25)
   const seal = project(131.5, 50.5)
@@ -52,6 +74,15 @@ function Backdrop() {
       {CLOUDS.map(([lon, lat, s]) => (
         <Cloud key={`${lon}-${lat}`} lon={lon} lat={lat} s={s} />
       ))}
+      <g className="map-coast">
+        {CHINA_RINGS.map((ring, i) => (
+          <path key={`coast-a-${i}`} className="map-coast-far" d={ringPath(ring)} />
+        ))}
+        {CHINA_RINGS.map((ring, i) => (
+          <path key={`coast-b-${i}`} className="map-coast-near" d={ringPath(ring)} />
+        ))}
+      </g>
+      <SeaDragon />
       <g filter="url(#map-rough)">
         {CHINA_RINGS.map((ring, i) => (
           <path key={`wash-${i}`} className="map-land-wash" d={ringPath(ring)} />
