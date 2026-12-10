@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { content } from '../../game/content'
 import type { City, Level } from '../../game/types'
 import { playSfx, speak } from '../../lib/audio'
+import { narrate, stopNarration } from '../../lib/narrator'
 import { formatCoords } from '../title/coords'
 import CityScene from './Scene'
 import { GoldCloud, PaperCutSeal } from '../../components/Ornaments'
@@ -29,8 +30,13 @@ export default function Arrive({ level, city, stars, saving, onContinue, onAgain
         playSfx('levelComplete')
       }, reduced ? 100 : 600),
       window.setTimeout(() => void speak(level, 'word'), reduced ? 1200 : 2200),
+      // After the reward sound and the spoken example word, the narrator tells the city's story.
+      window.setTimeout(() => narrate('city-' + level.cityId), reduced ? 3400 : 4400),
     ]
-    return () => timers.forEach((t) => window.clearTimeout(t))
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t))
+      stopNarration()
+    }
   }, [level])
 
   const levelIndex = content.levels.findIndex((l) => l.id === level.id)

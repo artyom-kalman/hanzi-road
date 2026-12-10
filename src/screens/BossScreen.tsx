@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Level, ScreenProps } from '../game/types'
 import { api } from '../lib/api'
 import { playSfx, setMusic, speak, unlockAudio } from '../lib/audio'
+import { narrate, stopNarration } from '../lib/narrator'
 import BossFigure from './boss/BossFigure'
 import Leaderboard from './boss/Leaderboard'
 import { ENRAGE_AT, ENRAGE_SCORE, ENRAGE_TIME, EnrageBanner, Hero, HitFx, buzz, comboPower } from './boss/FightFx'
@@ -72,8 +73,10 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
   useEffect(() => {
     setMusic('boss')
     playSfx('bossIntro')
+    if (boss) narrate('boss-' + boss.id, { delayMs: 900 })
     const pending = timers.current
     return () => {
+      stopNarration()
       pending.forEach((id) => window.clearTimeout(id))
       pending.clear()
     }
@@ -120,6 +123,7 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
       // The final blow has its own sound; let it ring before the victory cue.
       if (won) later(() => playSfx('bossWin'), 1600)
       else playSfx('bossLose')
+      narrate(won ? 'boss-win' : 'boss-lose', { delayMs: 1800 })
       setBlow(won ? 'won' : 'lost')
       api
         .submitBossResult(boss.id, { score, won })
@@ -257,13 +261,47 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
   const tint = { ['--boss-tint' as string]: route.color }
 
   if (phase === 'intro') {
+    const pad2 = (n: number) => String(n).padStart(2, '0')
+    const routeIdx = content.routes.findIndex((r) => r.id === route.id)
+    const guardianArchive = `GUARDIAN ${pad2(routeIdx >= 0 ? routeIdx + 1 : 1)} / ${pad2(content.routes.length)}`
+    const guardsLabel = city ? `GUARDS ${city.name.toUpperCase()}` : route.name.toUpperCase()
+    const coordsLabel = city ? formatCoords(city) : ''
+    const bossVertical = boss.name.replace(/[^A-Za-z ]/g, '').trim()
+
     return (
       <main className="boss-screen boss-intro" style={tint}>
-        <button className="boss-back" onClick={back} aria-label="Back to the map">
-          ← Map
-        </button>
+        <div className="pbi-backdrop" aria-hidden="true">
+          <div className="poster-glyph pbi-glyph">{boss.nameZh}</div>
+          <div className="poster-vertical pbi-col">{bossVertical}</div>
+          <span className="poster-rule poster-rule--v pbi-rv" />
+        </div>
+
+        <header className="pbi-topbar">
+          <button className="boss-back" onClick={back} aria-label="Back to the map">
+            ← Map
+          </button>
+          <div className="pbi-top-meta">
+            <span className="poster-label poster-label--light pbi-meta-accent">{guardianArchive}</span>
+            <span className="poster-label poster-label--light">{guardsLabel}</span>
+            {coordsLabel && <span className="poster-label poster-label--light">{coordsLabel}</span>}
+          </div>
+        </header>
+
+        <span className="poster-rule pbi-rule" aria-hidden="true" />
+
         <div className="boss-intro-stage">
-          <BossFigure bossId={boss.id} color={route.color} nameZh={boss.nameZh} className="boss-figure-enter" />
+          <div className="pbi-figure-frame">
+            <i className="poster-cross poster-cross--light pbi-x-tl" aria-hidden="true" />
+            <i className="poster-cross poster-cross--light pbi-x-tr" aria-hidden="true" />
+            <i className="poster-cross poster-cross--light pbi-x-bl" aria-hidden="true" />
+            <i className="poster-cross poster-cross--light pbi-x-br" aria-hidden="true" />
+            <BossFigure bossId={boss.id} color={route.color} nameZh={boss.nameZh} className="boss-figure-enter" />
+            <div className="pbi-figure-foot">
+              <span className="poster-label poster-label--light">{guardsLabel}</span>
+              {coordsLabel && <span className="poster-label poster-label--light">{coordsLabel}</span>}
+            </div>
+          </div>
+
           <div className="boss-intro-text">
             <p className="boss-intro-city">
               {city ? (
@@ -281,15 +319,33 @@ export default function BossScreen({ content, player, navigate, onProgress, rout
               <span className="boss-intro-en">{boss.name}</span>
             </h1>
             <p className="boss-intro-title">{boss.title}</p>
+
+            <span className="poster-rule pbi-rule--inner" aria-hidden="true" />
+
             <blockquote className="boss-taunt">“{boss.taunt}”</blockquote>
+
+            <div className="pbi-specs">
+              <span className="poster-label poster-label--light pbi-spec">HP {pad2(boss.hp)}</span>
+              <span className="poster-label poster-label--light pbi-spec">{pad2(boss.secondsPerQuestion)} SEC / QUESTION</span>
+              <span className="poster-label poster-label--light pbi-spec">{guardsLabel}</span>
+              {coordsLabel && <span className="poster-label poster-label--light pbi-spec">{coordsLabel}</span>}
+            </div>
+
             <p className="boss-intro-rules">
               {boss.hp} strikes to win · {MAX_HEARTS} hearts · {boss.secondsPerQuestion}s per question · {pool.length} characters
             </p>
-            <button className="ink-btn ink-btn--seal boss-btn-begin" onClick={start} disabled={pool.length === 0} autoFocus>
-              Begin
+
+            <span className="poster-rule pbi-rule--inner" aria-hidden="true" />
+
+            <button className="ink-btn ink-btn--seal poster-btn boss-btn-begin" onClick={start} disabled={pool.length === 0} autoFocus>
+              <span>Begin</span>
+              <span className="poster-btn__arrow" aria-hidden="true">
+                →
+              </span>
             </button>
           </div>
         </div>
+
         <Leaderboard bossId={boss.id} playerId={player.id} limit={3} title="Champions of this road" />
       </main>
     )

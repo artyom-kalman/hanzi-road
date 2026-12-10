@@ -1303,6 +1303,7 @@
 .level-screen:has(.level-meet) {
   position: relative;
   overflow-x: hidden;
+  padding-bottom: 18px;
   background: var(--p-cream, #efe6d1);
   color: var(--p-ink, #17130f);
   font-family: var(--p-sans, 'Helvetica Neue', Helvetica, Arial, sans-serif);
@@ -1310,6 +1311,7 @@
 .level-screen:has(.level-meet) .level-topbar {
   position: relative;
   z-index: 5;
+  margin-bottom: 10px;
 }
 .level-screen:has(.level-meet) .level-body {
   position: relative;
@@ -1317,8 +1319,8 @@
 }
 
 .level-meet {
-  gap: 12px;
-  padding-top: 4px;
+  gap: 10px;
+  padding-top: 2px;
   animation: pm-fade 0.35s ease both;
 }
 .level-meet > :not(.pm-backdrop) {
@@ -1603,21 +1605,22 @@
     letter-spacing: 0.2em;
   }
   .pm-square {
-    padding: 10px;
+    padding: 8px;
   }
   .pm-readout {
-    flex-direction: column;
-    align-items: flex-start;
     gap: 10px;
   }
   .level-meet .level-tone {
-    padding-left: 0;
-    border-left: 0;
-    align-items: flex-start;
+    padding-left: 10px;
+  }
+  .level-meet .level-tone-svg {
+    width: 82px;
+    height: 50px;
   }
   .level-meet .level-actions {
     flex-direction: column;
     align-items: stretch;
+    gap: 8px;
   }
   .level-meet .level-btn-sound,
   .level-meet .pm-btn-next {
@@ -1940,29 +1943,36 @@
     letter-spacing: 0.2em;
   }
   .pa-reward-panel {
-    padding: 14px 14px 16px;
+    padding: 12px 14px 14px;
+    gap: 10px;
     box-shadow: 6px 6px 0 var(--p-red, #b3211a);
   }
+  .pa-reward-panel > .poster-cross {
+    display: none;
+  }
   .level-arrive .level-arrive-page {
-    gap: 16px;
+    gap: 14px;
+    padding: 2px 4px;
   }
   .level-arrive .level-word {
     align-items: center;
     text-align: center;
   }
   .level-arrive .orn-arrive-seal {
-    width: 52px;
-    height: 52px;
-    top: -6px;
+    width: 50px;
+    height: 50px;
+    top: -4px;
     right: -2px;
   }
   .level-arrive .level-actions {
     flex-direction: column;
     align-items: stretch;
+    gap: 10px;
   }
   .level-arrive .pa-btn-again,
   .level-arrive .pa-btn-continue {
     width: 100%;
+    min-height: 46px;
     justify-content: center;
   }
 }
