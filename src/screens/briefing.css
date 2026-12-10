@@ -101,7 +101,7 @@
 }
 .bf-emblem {
   font-size: 170px;
-  margin: 14px 0 10px -8px;
+  margin: 14px 0 26px -8px;
 }
 .bf-text h2 {
   margin: 0 0 8px;
@@ -179,7 +179,9 @@
     row-gap: 16px;
   }
   .bf-bg {
-    font-size: 260px;
+    font-size: 220px;
+    right: -0.5em;
+    top: -0.32em;
   }
   .bf-head {
     padding-right: 84px;
@@ -216,6 +218,7 @@
   .bf-emblem {
     font-size: 92px;
     margin: 10px 0 0 -4px;
+    grid-row: 2;
   }
   .bf-text {
     padding-top: 12px;

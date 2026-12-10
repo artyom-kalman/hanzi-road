@@ -3,6 +3,7 @@ import '../styles/poster.css'
 import './briefing.css'
 import { Warrior } from '../components/Warrior'
 import { playSfx } from '../lib/audio'
+import { narrate, stopNarration } from '../lib/narrator'
 
 const SEEN_KEY = 'hanzi-road:briefing-seen'
 
@@ -63,13 +64,17 @@ export function Briefing({ onMarch }: { onMarch(): void }) {
 
   useEffect(() => {
     btn.current?.focus()
+    narrate('intro', { delayMs: 300 })
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' && e.key !== ' ') return
       e.preventDefault()
       march.current()
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      stopNarration()
+    }
   }, [])
 
   return (
