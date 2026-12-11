@@ -24,6 +24,8 @@ dist-ssr
 *.sw?
 .env
 .env.*
+# Public browser values only (Supabase URL and publishable key), needed by the hosted build.
+!.env.production
 node_modules
 dist
 .wrangler

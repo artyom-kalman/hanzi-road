@@ -1,6 +1,10 @@
 {
   "name": "hanzi-road",
   "compatibility_date": "2026-12-01",
+  // Runs before every `wrangler deploy`, so the Cloudflare build needs no separate build step.
+  "build": {
+    "command": "npm run build"
+  },
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application"
