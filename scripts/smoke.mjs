@@ -75,7 +75,7 @@ function detectSupabaseHosts() {
   }
   try {
     const manifest = JSON.parse(readFileSync(path.join(ROOT_DIR, 'src/game/audio-manifest.json'), 'utf8'))
-    if (manifest?.baseUrl) hosts.add(new URL(manifest.baseUrl).host)
+    if (/^https?:/.test(manifest?.baseUrl ?? '')) hosts.add(new URL(manifest.baseUrl).host)
   } catch {
     // ignore
   }

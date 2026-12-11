@@ -1,5 +1,5 @@
 {
-  "baseUrl": "https://hesutodkivswydjkbbwd.supabase.co/storage/v1/object/public/audio/narration",
+  "baseUrl": "/audio/narration",
   "version": "1796903325123",
   "clips": [
     "intro",

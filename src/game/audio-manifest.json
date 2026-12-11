@@ -1,5 +1,5 @@
 {
-  "baseUrl": "https://hesutodkivswydjkbbwd.supabase.co/storage/v1/object/public/audio",
+  "baseUrl": "/audio",
   "clips": [
     "tian-char",
     "tian-word",

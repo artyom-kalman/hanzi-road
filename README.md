@@ -11,7 +11,7 @@ Built in 90 minutes at Supabase Builder Day, Seoul, 10 December 2026.
 - **The map.** An ink map of China with three roads. The first road is fixed; after its boss the road forks and you choose where to go. You can always walk back and take the other branch.
 - **A level is one character.** Meet it (the character is brushed stroke by stroke, with its sound and tone), trace it yourself on a handscroll, recall it in a quick quiz, and arrive in the city with a seal and a fact about the place.
 - **Bosses.** A terracotta general in Xi'an, a snow lion in Lhasa and a dragon king in Haikou. Timed recall fights over everything learned on that road, with combos, hearts and a live leaderboard.
-- **Sound.** Mandarin pronunciation for every character and example word, a battle soundtrack and effects, all generated with ElevenLabs and served from Supabase Storage.
+- **Sound.** Mandarin pronunciation for every character and example word, a battle soundtrack and effects, all generated with ElevenLabs, kept in Supabase Storage and shipped with the site.
 
 ## How Supabase is used
 
@@ -20,7 +20,7 @@ Built in 90 minutes at Supabase Builder Day, Seoul, 10 December 2026.
 | Auth | Anonymous sign-in, so play starts with one click and progress still belongs to a real user. |
 | Database | `players`, `level_progress` and `boss_results` in Postgres with row-level security: you can only write your own rows; names and boss scores are readable for leaderboards. |
 | Realtime | Presence shows other travelers on the map live; boss leaderboards update live through Postgres changes. |
-| Storage | A public `audio` bucket holds the pronunciation clips, effects and music. |
+| Storage | A public `audio` bucket holds the generated pronunciation clips, effects and music. `npm run sync-audio` copies them into `public/audio`, so playback does not use the Storage download quota. |
 
 The schema is in [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql). The data layer is [`src/lib/api.ts`](src/lib/api.ts); it falls back to local storage if Supabase is unreachable, so the game never blocks.
 
